@@ -1,274 +1,301 @@
 import React, { useRef, useState } from 'react';
-import {
-  View, Text, StyleSheet, TouchableOpacity, ScrollView,
-  useWindowDimensions, Animated,
-} from 'react-native';
+import { View, Text, TouchableOpacity, Animated } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Circle, Line, Rect, Text as SvgText } from 'react-native-svg';
-import { COLORS, SPACE, RADIUS, makeStyles } from '../constants/theme';
+import Svg, { Circle, Line, Text as SvgText } from 'react-native-svg';
+import { SPACE, RADIUS, FONT_FAMILY, makeStyles } from '../constants/theme';
+import { useStore, type AppMode, type LandingTab } from '../store/useStore';
 
 interface Props {
   onDone: () => void;
 }
 
-const GOLD = '#E8D44D';
-const RED    = '#D45846';
-const GREEN  = '#3FA08A';
-const BLUE   = '#5C8FCC';
-const PURPLE = '#6E60D9';
+// Same interval palette as the real fretboard: root, 3rd, 5th, 7th, other.
+const GOLD  = '#E8D44D';
+const RED   = '#D45846';
+const GREEN = '#3FA08A';
+const BLUE  = '#5C8FCC';
+const TONE  = '#5A5A68';
 
-// ── Mini fretboard illustration ──────────────────────────────────────────────
-function MiniFretboard({ dots }: { dots: { s: number; f: number; color: string; label: string }[] }) {
-  const W = 280, H = 100;
-  const L = 20, T = 14, FW = 38, SH = 14, NW = 4, FRETS = 6, STRS = 6;
-  function fx(f: number) { return L + NW + f * FW - FW / 2; }
-  function sy(s: number) { return T + s * SH; }
+interface Dot { s: number; f: number; color: string; label: string }
+
+// ── Mini fretboard ───────────────────────────────────────────────────────────
+// Row 0 is the high e string, like the real neck. `start` is the first fret
+// shown: 0 draws the nut with open strings to its left, anything higher draws
+// a window further up the neck with its fret numbers underneath.
+function MiniFretboard({ dots, start, frets }: { dots: Dot[]; start: number; frets: number }) {
+  const L = 34, T = 14, FW = 46, SH = 17, STRS = 6;
+  const W = L + frets * FW + 12;
+  const H = T + (STRS - 1) * SH + 30;
+  const first = start === 0 ? 1 : start;
+  const cellX = (f: number) => (f === 0 ? L - 14 : L + (f - first) * FW + FW / 2);
+  const sy = (s: number) => T + s * SH;
   return (
     <Svg width={W} height={H} viewBox={`0 0 ${W} ${H}`}>
-      {/* Fret lines */}
-      {Array.from({ length: FRETS + 1 }).map((_, f) => (
-        <Line key={f} x1={L + NW + f * FW} y1={T - 6} x2={L + NW + f * FW} y2={T + (STRS - 1) * SH + 6}
-          stroke="#2E2E38" strokeWidth={f === 0 ? 3 : 1} />
+      {Array.from({ length: frets + 1 }).map((_, i) => (
+        <Line key={i} x1={L + i * FW} y1={T - 6} x2={L + i * FW} y2={sy(STRS - 1) + 6}
+          stroke="#3A3A46" strokeWidth={i === 0 && start === 0 ? 4 : 1} />
       ))}
-      {/* String lines */}
       {Array.from({ length: STRS }).map((_, s) => (
-        <Line key={s} x1={L} y1={sy(s)} x2={L + NW + FRETS * FW} y2={sy(s)}
-          stroke="#3A3A46" strokeWidth={1.5 - s * 0.15} />
+        <Line key={s} x1={L} y1={sy(s)} x2={L + frets * FW} y2={sy(s)}
+          stroke="#4A4A58" strokeWidth={0.8 + s * 0.2} />
       ))}
-      {/* Note dots */}
+      {Array.from({ length: frets }).map((_, i) => (
+        <SvgText key={i} x={L + i * FW + FW / 2} y={H - 4} textAnchor="middle"
+          fontSize={9} fill="#7a7870" fontFamily={FONT_FAMILY.mono}>{first + i}</SvgText>
+      ))}
       {dots.map((d, i) => (
         <React.Fragment key={i}>
-          <Circle cx={fx(d.f)} cy={sy(d.s)} r={9} fill={d.color} />
-          <SvgText x={fx(d.f)} y={sy(d.s) + 4} textAnchor="middle"
-            fontSize={8} fontWeight="700" fill="#fff">{d.label}</SvgText>
+          <Circle cx={cellX(d.f)} cy={sy(d.s)} r={7.5} fill={d.color} />
+          <SvgText x={cellX(d.f)} y={sy(d.s) + 3} textAnchor="middle"
+            fontSize={8} fontWeight="700" fill={d.color === GOLD ? '#1a1400' : '#fff'}>{d.label}</SvgText>
         </React.Fragment>
       ))}
     </Svg>
   );
 }
 
-// ── Chord box illustration ────────────────────────────────────────────────────
-function MiniChordBox() {
-  const W = 120, H = 110;
-  const L = 20, T = 20, FW = 16, SH = 16, FRETS = 4, STRS = 6;
-  // G major chord shape
-  const dots = [
-    { s: 0, f: 2, color: GOLD },   // low E fret 3
-    { s: 1, f: 2, color: GREEN },  // A fret 2
-    { s: 2, f: 0, color: GREEN },  // D open
-    { s: 3, f: 0, color: GREEN },  // G open
-    { s: 4, f: 0, color: GREEN },  // B open
-    { s: 5, f: 3, color: GOLD },   // high e fret 3
-  ];
-  function fx(f: number) { return L + f * FW; }
-  function sy(s: number) { return T + s * SH; }
-  return (
-    <Svg width={W} height={H} viewBox={`0 0 ${W} ${H}`}>
-      {Array.from({ length: FRETS + 1 }).map((_, f) => (
-        <Line key={f} x1={fx(f)} y1={T} x2={fx(f)} y2={T + (STRS - 1) * SH}
-          stroke="#2E2E38" strokeWidth={f === 0 ? 3 : 1} />
-      ))}
-      {Array.from({ length: STRS }).map((_, s) => (
-        <Line key={s} x1={fx(0)} y1={sy(s)} x2={fx(FRETS)} y2={sy(s)}
-          stroke="#3A3A46" strokeWidth={1} />
-      ))}
-      {dots.map((d, i) => (
-        d.f > 0 ? (
-          <Circle key={i} cx={fx(d.f) - FW / 2} cy={sy(d.s)} r={6} fill={d.color} />
-        ) : (
-          <Circle key={i} cx={fx(0) - 10} cy={sy(d.s)} r={4} fill="none" stroke={d.color} strokeWidth={1.5} />
-        )
-      ))}
-      <SvgText x={fx(0) - 18} y={T - 8} fontSize={7} fill="#7a7870">G</SvgText>
-    </Svg>
-  );
+// A minor pentatonic, box 1 (frets 5–8).
+const AM_PENT: Dot[] = [
+  { s: 0, f: 5, color: GOLD,  label: 'A' }, { s: 0, f: 8, color: RED,   label: 'C' },
+  { s: 1, f: 5, color: GREEN, label: 'E' }, { s: 1, f: 8, color: BLUE,  label: 'G' },
+  { s: 2, f: 5, color: RED,   label: 'C' }, { s: 2, f: 7, color: TONE,  label: 'D' },
+  { s: 3, f: 5, color: BLUE,  label: 'G' }, { s: 3, f: 7, color: GOLD,  label: 'A' },
+  { s: 4, f: 5, color: TONE,  label: 'D' }, { s: 4, f: 7, color: GREEN, label: 'E' },
+  { s: 5, f: 5, color: GOLD,  label: 'A' }, { s: 5, f: 8, color: RED,   label: 'C' },
+];
+
+// C major in open position (open strings to fret 3).
+const C_MAJOR: Dot[] = [
+  { s: 0, f: 0, color: RED,   label: 'E' }, { s: 0, f: 1, color: TONE,  label: 'F' }, { s: 0, f: 3, color: GREEN, label: 'G' },
+  { s: 1, f: 0, color: BLUE,  label: 'B' }, { s: 1, f: 1, color: GOLD,  label: 'C' }, { s: 1, f: 3, color: TONE,  label: 'D' },
+  { s: 2, f: 0, color: GREEN, label: 'G' }, { s: 2, f: 2, color: TONE,  label: 'A' },
+  { s: 3, f: 0, color: TONE,  label: 'D' }, { s: 3, f: 2, color: RED,   label: 'E' }, { s: 3, f: 3, color: TONE,  label: 'F' },
+  { s: 4, f: 0, color: TONE,  label: 'A' }, { s: 4, f: 2, color: BLUE,  label: 'B' }, { s: 4, f: 3, color: GOLD,  label: 'C' },
+  { s: 5, f: 0, color: RED,   label: 'E' }, { s: 5, f: 1, color: TONE,  label: 'F' }, { s: 5, f: 3, color: GREEN, label: 'G' },
+];
+
+// Open G major: 3-2-0-0-0-3, low E to high e.
+const G_CHORD: Dot[] = [
+  { s: 0, f: 3, color: GOLD,  label: 'G' },
+  { s: 1, f: 0, color: RED,   label: 'B' },
+  { s: 2, f: 0, color: GOLD,  label: 'G' },
+  { s: 3, f: 0, color: GREEN, label: 'D' },
+  { s: 4, f: 2, color: RED,   label: 'B' },
+  { s: 5, f: 3, color: GOLD,  label: 'G' },
+];
+
+// ── Goals ────────────────────────────────────────────────────────────────────
+// The one question onboarding asks. Each answer decides what is on screen
+// when the app opens, so the first thing a new user does is the thing they
+// came for. Everything set here is free-tier.
+type GoalKey = 'neck' | 'solo' | 'chords' | 'practice';
+
+interface Goal {
+  key: GoalKey;
+  title: string;
+  sub: string;
+  // Where the app opens.
+  root: number;
+  mode: AppMode;
+  scaleKey?: string;
+  landingTab: LandingTab;
+  // The "you're set" screen.
+  readyTitle: string;
+  readyBody: string;
+  cta: string;
 }
 
-// ── CAGED illustration ────────────────────────────────────────────────────────
-function MiniCaged() {
-  const shapes = [
-    { label: 'C', color: PURPLE, x: 0 },
-    { label: 'A', color: '#D85A30', x: 40 },
-    { label: 'G', color: GREEN, x: 80 },
-    { label: 'E', color: BLUE, x: 120 },
-    { label: 'D', color: '#BA7517', x: 160 },
-  ];
-  return (
-    <Svg width={200} height={52} viewBox="0 0 200 52">
-      {shapes.map((s, i) => (
-        <React.Fragment key={i}>
-          <Rect x={s.x} y={4} width={32} height={44} rx={6}
-            fill={s.color} fillOpacity={0.15} stroke={s.color} strokeWidth={1.5} />
-          <SvgText x={s.x + 16} y={32} textAnchor="middle"
-            fontSize={18} fontWeight="700" fill={s.color}>{s.label}</SvgText>
-        </React.Fragment>
-      ))}
-    </Svg>
-  );
-}
-
-// ── Progress bar illustration ─────────────────────────────────────────────────
-function MiniProgressions() {
-  const chords = ['I', 'IV', 'V', 'I'];
-  const colors = [GOLD, BLUE, GREEN, GOLD];
-  return (
-    <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-      {chords.map((c, i) => (
-        <View key={i} style={{
-          width: 52, height: 52, borderRadius: 10,
-          backgroundColor: i === 0 ? colors[i] + '22' : 'rgba(255,255,255,0.04)',
-          borderWidth: i === 0 ? 2 : 1,
-          borderColor: i === 0 ? colors[i] : '#2E2E38',
-          alignItems: 'center', justifyContent: 'center',
-        }}>
-          <Text style={{ color: colors[i], fontSize: 18, fontWeight: '700' }}>{c}</Text>
-        </View>
-      ))}
-    </View>
-  );
-}
-
-// ── Slides ────────────────────────────────────────────────────────────────────
-const SLIDES = [
+const GOALS: Goal[] = [
   {
-    emoji: '🎸',
-    title: 'Welcome to\nFretionary',
-    subtitle: 'Your complete guitar theory companion — all on an interactive fretboard.',
-    illustration: null,
-    accent: GOLD,
+    key: 'neck',
+    title: 'Learn the notes on the neck',
+    sub: 'Know what every fret is called',
+    root: 0, mode: 'scales', scaleKey: 'Major', landingTab: null,
+    readyTitle: 'C major is on the neck',
+    readyBody: 'Every dot is a note in the scale. Tap one to hear it, then find the same note on another string.',
+    cta: 'Open the fretboard',
   },
   {
-    emoji: null,
-    title: 'The Fretboard',
-    subtitle: 'See any scale or chord mapped across the entire neck, in every key. Tap a note to hear it.',
-    illustration: 'fretboard',
-    accent: GREEN,
+    key: 'solo',
+    title: 'Play scales and solos',
+    sub: 'Shapes you can improvise with',
+    root: 9, mode: 'scales', scaleKey: 'Pentatonic Minor', landingTab: null,
+    readyTitle: 'A minor pentatonic is ready',
+    readyBody: 'The five-note scale behind most rock and blues solos. Tap a note to hear it, then press Hear scale.',
+    cta: 'Open the fretboard',
   },
   {
-    emoji: null,
-    title: 'Chord Library',
-    subtitle: '36 chord types with real fingering shapes and audio. Tap any chord to play it.',
-    illustration: 'chord',
-    accent: GOLD,
+    key: 'chords',
+    title: 'Learn chords',
+    sub: 'Fingerings, and what they are made of',
+    root: 7, mode: 'chords', landingTab: 'chords',
+    readyTitle: 'G major is ready',
+    readyBody: 'See the fingering and hear it, then change the root to move the same chord anywhere on the neck.',
+    cta: 'Open the chord library',
   },
   {
-    emoji: null,
-    title: 'CAGED System',
-    subtitle: 'See how the 5 shapes connect across the entire neck and unlock the fretboard.',
-    illustration: 'caged',
-    accent: PURPLE,
-  },
-  {
-    emoji: null,
-    title: 'Progressions',
-    subtitle: 'Play through 22 essential chord progressions with real guitar audio at any BPM.',
-    illustration: 'progressions',
-    accent: BLUE,
+    key: 'practice',
+    title: 'Build a practice routine',
+    sub: 'A short guided session every day',
+    root: 0, mode: 'scales', scaleKey: 'Major', landingTab: 'practice',
+    readyTitle: "Today's session is ready",
+    readyBody: 'A few minutes of guided exercises with a click to play along to. Grab your guitar and press Start session.',
+    cta: 'Open practice',
   },
 ];
 
+// One line each for the parts of the app the chosen goal doesn't open on.
+const ALSO: { key: GoalKey | 'more'; text: string }[] = [
+  { key: 'solo',     text: 'Scales, positions and CAGED on an interactive neck' },
+  { key: 'chords',   text: 'A chord library with fingerings and audio' },
+  { key: 'practice', text: 'A daily practice session, drills and a metronome' },
+  { key: 'more',     text: 'Chord progressions you can play back in any key' },
+];
+
+const STEPS = 3;
+
 export default function Onboarding({ onDone }: Props) {
   const styles = useStyles();
-  const { width } = useWindowDimensions();
-  const [current, setCurrent] = useState(0);
-  const scrollRef = useRef<ScrollView>(null);
-  const fadeAnim = useRef(new Animated.Value(1)).current;
+  const [step, setStep] = useState(0);
+  const [goalKey, setGoalKey] = useState<GoalKey | null>(null);
+  const fade = useRef(new Animated.Value(1)).current;
 
-  function goTo(index: number) {
+  const setRoot = useStore(s => s.setRoot);
+  const setMode = useStore(s => s.setMode);
+  const setScaleKey = useStore(s => s.setScaleKey);
+  const setChordKey = useStore(s => s.setChordKey);
+  const setLandingTab = useStore(s => s.setLandingTab);
+
+  const goal = GOALS.find(g => g.key === goalKey) ?? null;
+
+  function goTo(next: number) {
     Animated.sequence([
-      Animated.timing(fadeAnim, { toValue: 0, duration: 120, useNativeDriver: true }),
-      Animated.timing(fadeAnim, { toValue: 1, duration: 200, useNativeDriver: true }),
+      Animated.timing(fade, { toValue: 0, duration: 110, useNativeDriver: true }),
+      Animated.timing(fade, { toValue: 1, duration: 200, useNativeDriver: true }),
     ]).start();
-    setCurrent(index);
-    scrollRef.current?.scrollTo({ x: index * width, animated: false });
+    // Swap the content while it is faded out.
+    setTimeout(() => setStep(next), 110);
+  }
+
+  function finish() {
+    if (goal) {
+      setMode(goal.mode);
+      setRoot(goal.root);
+      if (goal.scaleKey) setScaleKey(goal.scaleKey);
+      setChordKey('Major');
+      setLandingTab(goal.landingTab);
+    }
+    onDone();
   }
 
   function next() {
-    if (current < SLIDES.length - 1) goTo(current + 1);
-    else onDone();
+    if (step === 1 && !goal) return;
+    if (step < STEPS - 1) goTo(step + 1);
+    else finish();
   }
 
-  const slide = SLIDES[current];
-  const isLast = current === SLIDES.length - 1;
+  const cta = step === 0 ? 'Get started' : step === 1 ? 'Continue' : goal?.cta ?? 'Start playing';
+  const ctaDisabled = step === 1 && !goal;
 
   return (
     <SafeAreaView style={styles.safe}>
-      {/* Skip */}
-      {!isLast && (
-        <TouchableOpacity style={styles.skip} onPress={onDone}>
-          <Text style={styles.skipText}>Skip</Text>
-        </TouchableOpacity>
-      )}
+      <View style={styles.topRow}>
+        {step > 0 ? (
+          <TouchableOpacity onPress={() => goTo(step - 1)} hitSlop={12} accessibilityRole="button">
+            <Text style={styles.topLink}>Back</Text>
+          </TouchableOpacity>
+        ) : <View />}
+        {/* Skipping changes nothing: the app opens on its defaults. */}
+        {step < STEPS - 1 && (
+          <TouchableOpacity onPress={onDone} hitSlop={12} accessibilityRole="button">
+            <Text style={styles.topLink}>Skip</Text>
+          </TouchableOpacity>
+        )}
+      </View>
 
-      {/* Content */}
-      <Animated.View style={[styles.content, { opacity: fadeAnim }]}>
-        {/* Illustration */}
-        <View style={styles.illustrationWrap}>
-          {slide.emoji ? (
-            <Text style={styles.emoji}>{slide.emoji}</Text>
-          ) : slide.illustration === 'fretboard' ? (
+      <Animated.View style={[styles.content, { opacity: fade }]}>
+        {step === 0 && (
+          <>
             <View style={styles.illustrationBox}>
-              <MiniFretboard dots={[
-                { s: 1, f: 2, color: GOLD, label: 'A' },
-                { s: 1, f: 4, color: RED, label: 'C' },
-                { s: 2, f: 2, color: GOLD, label: 'A' },
-                { s: 2, f: 3, color: GREEN, label: 'G' },
-                { s: 3, f: 2, color: GREEN, label: 'D' },
-                { s: 4, f: 2, color: GOLD, label: 'A' },
-                { s: 5, f: 1, color: BLUE, label: 'E' },
-              ]} />
+              <MiniFretboard dots={AM_PENT} start={5} frets={4} />
             </View>
-          ) : slide.illustration === 'chord' ? (
-            <View style={styles.illustrationBox}>
-              <MiniChordBox />
-              <View style={{ marginLeft: 24 }}>
-                <Text style={[styles.chordName, { color: slide.accent }]}>G Major</Text>
-                <Text style={styles.chordIntervals}>R · 3 · 5</Text>
-                <Text style={styles.chordDesc}>Bright and stable.</Text>
+            <View style={styles.textWrap}>
+              <Text style={styles.title}>Welcome to{'\n'}Fretionary</Text>
+              <Text style={styles.subtitle}>
+                Every scale, chord and progression, everywhere on the neck. You can see it, hear it, and practice it.
+              </Text>
+            </View>
+          </>
+        )}
+
+        {step === 1 && (
+          <View style={styles.textWrap}>
+            <Text style={styles.titleSm}>What do you want to work on first?</Text>
+            <Text style={styles.subtitleSm}>We'll open the app right there. Everything else stays one tap away.</Text>
+            <View style={styles.options}>
+              {GOALS.map(g => {
+                const selected = g.key === goalKey;
+                return (
+                  <TouchableOpacity
+                    key={g.key}
+                    onPress={() => setGoalKey(g.key)}
+                    activeOpacity={0.8}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected }}
+                    style={[styles.option, selected && styles.optionSelected]}
+                  >
+                    <View style={[styles.radio, selected && styles.radioSelected]}>
+                      {selected && <View style={styles.radioDot} />}
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.optionTitle}>{g.title}</Text>
+                      <Text style={styles.optionSub}>{g.sub}</Text>
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </View>
+        )}
+
+        {step === 2 && goal && (
+          <>
+            {goal.key !== 'practice' && (
+              <View style={styles.illustrationBox}>
+                {goal.key === 'neck' && <MiniFretboard dots={C_MAJOR} start={0} frets={4} />}
+                {goal.key === 'solo' && <MiniFretboard dots={AM_PENT} start={5} frets={4} />}
+                {goal.key === 'chords' && <MiniFretboard dots={G_CHORD} start={0} frets={4} />}
               </View>
+            )}
+            <View style={styles.textWrap}>
+              <Text style={styles.titleSm}>{goal.readyTitle}</Text>
+              <Text style={styles.subtitleSm}>{goal.readyBody}</Text>
+              <Text style={styles.alsoLabel}>Also inside</Text>
+              {ALSO.filter(a => a.key !== goal.key && !(goal.key === 'neck' && a.key === 'solo')).map(a => (
+                <View key={a.key} style={styles.alsoRow}>
+                  <View style={styles.alsoDot} />
+                  <Text style={styles.alsoText}>{a.text}</Text>
+                </View>
+              ))}
             </View>
-          ) : slide.illustration === 'caged' ? (
-            <View style={styles.illustrationBox}>
-              <MiniCaged />
-            </View>
-          ) : slide.illustration === 'progressions' ? (
-            <View style={styles.illustrationBox}>
-              <MiniProgressions />
-            </View>
-          ) : null}
-        </View>
-
-        {/* Text */}
-        <View style={styles.textWrap}>
-          <View style={[styles.accentLine, { backgroundColor: slide.accent }]} />
-          <Text style={styles.title}>{slide.title}</Text>
-          <Text style={styles.subtitle}>{slide.subtitle}</Text>
-        </View>
+          </>
+        )}
       </Animated.View>
 
-      {/* Bottom: dots + button */}
       <View style={styles.bottom}>
-        {/* Dots */}
         <View style={styles.dots}>
-          {SLIDES.map((_, i) => (
-            <TouchableOpacity key={i} onPress={() => goTo(i)}>
-              <View style={[
-                styles.dot,
-                i === current && { backgroundColor: slide.accent, width: 20 },
-              ]} />
-            </TouchableOpacity>
+          {Array.from({ length: STEPS }).map((_, i) => (
+            <View key={i} style={[styles.dot, i === step && styles.dotActive]} />
           ))}
         </View>
-
-        {/* CTA button */}
         <TouchableOpacity
-          style={[styles.btn, { backgroundColor: slide.accent }]}
+          style={[styles.btn, ctaDisabled && styles.btnDisabled]}
           onPress={next}
+          disabled={ctaDisabled}
           activeOpacity={0.85}
+          accessibilityRole="button"
         >
-          <Text style={[styles.btnText, { color: current === 0 ? '#1a1400' : '#fff' }]}>
-            {isLast ? 'Start Playing' : 'Next'}
-          </Text>
+          <Text style={styles.btnText}>{cta}</Text>
         </TouchableOpacity>
       </View>
     </SafeAreaView>
@@ -277,28 +304,39 @@ export default function Onboarding({ onDone }: Props) {
 
 const useStyles = makeStyles(COLORS => ({
   safe:             { flex: 1, backgroundColor: COLORS.bg },
-  skip:             { position: 'absolute', top: 56, right: 24, zIndex: 10, padding: 8 },
-  skipText:         { color: COLORS.textMuted, fontSize: 14 },
+  topRow:           { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 24, paddingTop: SPACE.md, height: 44 },
+  topLink:          { color: COLORS.textMuted, fontSize: 14 },
 
-  content:          { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32 },
+  content:          { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 28 },
 
-  illustrationWrap: { height: 160, alignItems: 'center', justifyContent: 'center', marginBottom: SPACE.xl },
-  illustrationBox:  { flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.surface, borderRadius: RADIUS.lg, padding: SPACE.lg, borderWidth: 1, borderColor: COLORS.border },
-  emoji:            { fontSize: 80 },
-
-  chordName:        { fontSize: 20, fontWeight: '700', marginBottom: 4 },
-  chordIntervals:   { fontSize: 13, color: COLORS.textMuted, marginBottom: 4 },
-  chordDesc:        { fontSize: 13, color: COLORS.textMuted },
+  illustrationBox:  { alignItems: 'center', backgroundColor: COLORS.surface, borderRadius: RADIUS.lg, padding: SPACE.lg, borderWidth: 1, borderColor: COLORS.border, marginBottom: SPACE.xl },
 
   textWrap:         { alignItems: 'flex-start', width: '100%' },
-  accentLine:       { width: 36, height: 3, borderRadius: 2, marginBottom: SPACE.md },
   title:            { fontSize: 32, fontWeight: '700', color: COLORS.text, lineHeight: 40, marginBottom: SPACE.md },
   subtitle:         { fontSize: 16, color: COLORS.textMuted, lineHeight: 24 },
+  titleSm:          { fontSize: 24, fontWeight: '700', color: COLORS.text, lineHeight: 31, marginBottom: SPACE.sm },
+  subtitleSm:       { fontSize: 15, color: COLORS.textMuted, lineHeight: 22 },
 
-  bottom:           { paddingHorizontal: 32, paddingBottom: 32, gap: SPACE.xl },
+  options:          { width: '100%', gap: SPACE.sm, marginTop: SPACE.xl },
+  option:           { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingVertical: 14, paddingHorizontal: SPACE.lg, borderRadius: RADIUS.lg, borderWidth: 2, borderColor: COLORS.border, backgroundColor: COLORS.surface },
+  optionSelected:   { borderColor: COLORS.accent, backgroundColor: COLORS.accentSoft },
+  optionTitle:      { fontSize: 16, fontWeight: '600', color: COLORS.text },
+  optionSub:        { fontSize: 13, color: COLORS.textMuted, marginTop: 2 },
+  radio:            { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: COLORS.borderLight, alignItems: 'center', justifyContent: 'center' },
+  radioSelected:    { borderColor: COLORS.accent },
+  radioDot:         { width: 10, height: 10, borderRadius: 5, backgroundColor: COLORS.accent },
+
+  alsoLabel:        { fontSize: 10, fontWeight: '600', color: COLORS.textFaint, letterSpacing: 1.2, textTransform: 'uppercase', fontFamily: FONT_FAMILY.mono, marginTop: SPACE.xl, marginBottom: SPACE.sm },
+  alsoRow:          { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 6 },
+  alsoDot:          { width: 5, height: 5, borderRadius: 3, backgroundColor: COLORS.accent },
+  alsoText:         { flex: 1, fontSize: 14, color: COLORS.textMuted, lineHeight: 20 },
+
+  bottom:           { paddingHorizontal: 28, paddingBottom: 28, gap: SPACE.xl },
   dots:             { flexDirection: 'row', gap: 8, alignItems: 'center' },
   dot:              { width: 8, height: 8, borderRadius: 4, backgroundColor: COLORS.border },
+  dotActive:        { width: 20, backgroundColor: COLORS.accent },
 
-  btn:              { borderRadius: RADIUS.full, paddingVertical: 16, alignItems: 'center' },
-  btnText:          { fontSize: 16, fontWeight: '700' },
+  btn:              { borderRadius: RADIUS.full, paddingVertical: 16, alignItems: 'center', backgroundColor: COLORS.accent },
+  btnDisabled:      { opacity: 0.4 },
+  btnText:          { fontSize: 16, fontWeight: '700', color: '#fff' },
 }));

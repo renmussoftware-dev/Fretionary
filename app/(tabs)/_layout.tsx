@@ -1,5 +1,7 @@
-import { Tabs } from 'expo-router';
+import { useEffect } from 'react';
+import { Tabs, router } from 'expo-router';
 import { View, StyleSheet } from 'react-native';
+import { useStore } from '../../src/store/useStore';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS, RADIUS, makeStyles, useThemeName } from '../../src/constants/theme';
 
@@ -16,6 +18,21 @@ export default function TabLayout() {
   useThemeName();
   const insets = useSafeAreaInsets();
   const tabBarHeight = 54 + insets.bottom;
+
+  // Onboarding can ask to open on a tab other than the Fretboard (the chord
+  // library, or today's practice session). Deferred a tick so the navigator
+  // has finished mounting; if navigation isn't ready the app simply stays on
+  // the Fretboard.
+  const landingTab = useStore(s => s.landingTab);
+  const setLandingTab = useStore(s => s.setLandingTab);
+  useEffect(() => {
+    if (!landingTab) return;
+    const t = setTimeout(() => {
+      setLandingTab(null);
+      try { router.navigate(`/(tabs)/${landingTab}`); } catch {}
+    }, 0);
+    return () => clearTimeout(t);
+  }, [landingTab, setLandingTab]);
 
   return (
     <Tabs
@@ -59,9 +76,8 @@ export default function TabLayout() {
       <Tabs.Screen
         name="progressions"
         options={{
-          title: 'Chords',
+          title: 'Progressions',
           tabBarIcon: ({ color }) => <ProgressionsIcon color={color} />,
-          tabBarLabel: 'Progressions',
         }}
       />
       <Tabs.Screen

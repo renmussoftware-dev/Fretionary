@@ -150,6 +150,14 @@ export default function FretboardScreen() {
   const { playScale, playMidi, stopProgression } = useAudioEngine();
   const [playingScale, setPlayingScale] = React.useState(false);
 
+  // First-run hint under the neck. The first tap on a note retires it.
+  const tapHintSeen = useStore(s => s.tapHintSeen);
+  const markTapHintSeen = useStore(s => s.markTapHintSeen);
+  const handleNotePress = React.useCallback((midi: number) => {
+    markTapHintSeen();
+    playMidi(midi);
+  }, [markTapHintSeen, playMidi]);
+
   const {
     mode, root, scaleKey, setScaleKey,
     chordKey, setChordKey, labelMode, setLabelMode,
@@ -161,6 +169,9 @@ export default function FretboardScreen() {
   } = useStore();
   // Pill picks + individually tapped neck positions, as pitch classes.
   const customNotes = useIdentifyNotes();
+  const tapHint = !tapHintSeen && mode !== 'custom' ? (
+    <Text style={styles.tapHint}>Tap any note to hear it</Text>
+  ) : null;
   const setPlaybackHighlight = useStore(s => s.setPlaybackHighlight);
   const scalePlaybackSpeed = useStore(s => s.scalePlaybackSpeed);
   const setScalePlaybackSpeed = useStore(s => s.setScalePlaybackSpeed);
@@ -740,7 +751,7 @@ export default function FretboardScreen() {
     return (
       <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
         <View style={styles.landscapeWrap}>
-          <Fretboard onNotePress={playMidi} />
+          <Fretboard onNotePress={handleNotePress} />
         </View>
       </SafeAreaView>
     );
@@ -754,7 +765,8 @@ export default function FretboardScreen() {
         /* ── iPad: fretboard fills top, controls in scrollable row below ── */
         <View style={styles.tabletLayout}>
           <View style={styles.tabletFbWrap}>
-            <Fretboard onNotePress={playMidi} />
+            <Fretboard onNotePress={handleNotePress} />
+            {tapHint}
           </View>
           <ScrollView style={styles.tabletControls} showsVerticalScrollIndicator={false}>
             {controlsContent}
@@ -765,7 +777,8 @@ export default function FretboardScreen() {
         /* ── Phone: original vertical stack ── */
         <View style={{ flex: 1 }}>
           <View style={styles.fbWrap}>
-            <Fretboard onNotePress={playMidi} />
+            <Fretboard onNotePress={handleNotePress} />
+            {tapHint}
           </View>
           <ScrollView style={styles.controls} showsVerticalScrollIndicator={false}>
 
@@ -786,6 +799,12 @@ const useStyles = makeStyles(COLORS => ({
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
     paddingVertical: SPACE.md,
+  },
+  tapHint: {
+    textAlign: 'center',
+    fontSize: 12,
+    color: COLORS.textMuted,
+    marginTop: SPACE.xs,
   },
   controls: { flex: 1 },
   // iPad layout

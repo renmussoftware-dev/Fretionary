@@ -53,6 +53,8 @@ export interface TriadHighlight {
 }
 
 export type LabelSize = 'sm' | 'md' | 'lg';
+// A tab onboarding asks the app to open on instead of the Fretboard.
+export type LandingTab = 'chords' | 'practice' | null;
 export type FretRange = 'all' | 'open' | 'low' | 'mid' | 'high' | 'extended';
 
 // Inclusive start/end frets for each FretRange preset. Centralized here so
@@ -257,6 +259,16 @@ interface AppState {
   pendingNav: SavedItem | null;
   setPendingNav: (item: SavedItem | null) => void;
 
+  // Transient: set by onboarding, consumed once by the tab layout, which
+  // navigates there and clears it.
+  landingTab: LandingTab;
+  setLandingTab: (tab: LandingTab) => void;
+
+  // Persisted: true once the user has tapped a note on the neck, which
+  // retires the "tap any note to hear it" hint for good.
+  tapHintSeen: boolean;
+  markTapHintSeen: () => void;
+
   setRoot: (r: number) => void;
   setScaleKey: (k: string) => void;
   setChordKey: (k: string) => void;
@@ -328,8 +340,12 @@ export const useStore = create<AppState>()(
       labelSize: 'md',
       fretRange: 'all',
       pendingNav: null,
+      landingTab: null,
+      tapHintSeen: false,
 
       setPendingNav: (pendingNav) => set({ pendingNav }),
+      setLandingTab: (landingTab) => set({ landingTab }),
+      markTapHintSeen: () => { if (!get().tapHintSeen) set({ tapHintSeen: true }); },
 
       markPaywallPromptShown: () => set({ paywallPromptShownAt: Date.now() }),
 
@@ -558,6 +574,7 @@ export const useStore = create<AppState>()(
         exerciseStats: s.exerciseStats,
         exerciseSession: s.exerciseSession,
         savedMaps: s.savedMaps,
+        tapHintSeen: s.tapHintSeen,
       }),
     },
   ),
