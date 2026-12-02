@@ -1,4 +1,5 @@
 import React from 'react';
+import Icon from './Icon';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { router } from 'expo-router';
 import { COLORS, RADIUS, SPACE, makeStyles } from '../constants/theme';
@@ -98,7 +99,7 @@ const SECTIONS: Section[] = [
   },
   {
     title: 'Saved',
-    intro: 'Tap the heart on any chord, scale or progression to save it. Recents are auto-tracked. Access via the ♥ button on every tab.',
+    intro: 'Tap the heart on any chord, scale or progression to save it. Recents are auto-tracked. Access via the heart button on every tab.',
     features: [
       { name: 'Favorites', desc: 'Pin combos you keep coming back to.', badge: 'free' },
       { name: 'Recents',   desc: 'Last 20 chords / scales / progressions you selected.', badge: 'free' },
@@ -112,7 +113,7 @@ function Badge({ kind }: { kind: 'free' | 'pro' | 'mixed' }) {
     return <View style={[styles.badge, styles.badgeFree]}><Text style={styles.badgeFreeText}>FREE</Text></View>;
   }
   if (kind === 'pro') {
-    return <View style={[styles.badge, styles.badgePro]}><Text style={styles.badgeProText}>🔒 PRO</Text></View>;
+    return <View style={[styles.badge, styles.badgePro]}><Text style={styles.badgeProText}><Icon name="lock" size={10} /> PRO</Text></View>;
   }
   return <View style={[styles.badge, styles.badgeMixed]}><Text style={styles.badgeMixedText}>FREE + PRO</Text></View>;
 }
@@ -132,7 +133,7 @@ export default function Guide() {
           <View style={styles.proHint}>
             <Text style={styles.proHintText}>
               You{'\u2019'}re on the <Text style={{ fontWeight: '700' }}>Free</Text> plan. Items marked
-              {' '}<Text style={{ color: COLORS.gold, fontWeight: '700' }}>🔒 PRO</Text>{' '}
+              {' '}<Text style={{ color: COLORS.gold, fontWeight: '700' }}><Icon name="lock" size={10} /> PRO</Text>{' '}
               unlock with a subscription.
             </Text>
             <TouchableOpacity onPress={() => router.push('/paywall')} activeOpacity={0.85} style={styles.proCta}>

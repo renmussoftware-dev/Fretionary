@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import Icon from './Icon';
 import {
   View, Text, Modal, ScrollView, TouchableOpacity, Pressable, StyleSheet, Alert,
 } from 'react-native';
@@ -143,7 +144,7 @@ export default function SavedSheet({ visible, onClose }: Props) {
                       activeOpacity={0.7}
                       hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                     >
-                      <Text style={styles.removeBtn}>×</Text>
+                      <Icon name="close" size={20} color={COLORS.textMuted} style={{ paddingHorizontal: 6 }} />
                     </TouchableOpacity>
                   )}
                 </TouchableOpacity>

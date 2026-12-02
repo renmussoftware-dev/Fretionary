@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
+import Icon from './Icon';
+import { tapSelect } from '../utils/haptics';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Animated } from 'react-native';
 import { COLORS, FONT_FAMILY, RADIUS, SPACE, makeStyles } from '../constants/theme';
 import { NOTES, NOTE_DISPLAY } from '../constants/music';
@@ -64,12 +66,12 @@ function SegmentedControl({
             // destination screen renders a preview + soft upsell instead of
             // firing the paywall route immediately. Feels less punishing and
             // gives the user context for why the feature is worth paying for.
-            onPress={() => onChange(m.value)}
+            onPress={() => { tapSelect(); onChange(m.value); }}
             activeOpacity={0.7}
             style={segStyles.segment}
           >
             <Text style={[segStyles.label, value === m.value && segStyles.labelActive]} numberOfLines={1}>
-              {locked ? '🔒 ' : ''}{m.label}
+              {locked && <><Icon name="lock" size={11} />{' '}</>}{m.label}
             </Text>
           </TouchableOpacity>
         );
@@ -158,7 +160,7 @@ export default function TopBar() {
           style={styles.savedBtn}
           hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
         >
-          <Text style={styles.savedBtnText}>♥</Text>
+          <Icon name="heart" size={15} color="#D45846" />
         </TouchableOpacity>
       </View>
 
@@ -173,7 +175,7 @@ export default function TopBar() {
         {NOTES.map((note, i) => (
           <TouchableOpacity
             key={note}
-            onPress={() => setRoot(i)}
+            onPress={() => { tapSelect(); setRoot(i); }}
             style={[styles.notePill, root === i && styles.notePillActive]}
             activeOpacity={0.7}
           >

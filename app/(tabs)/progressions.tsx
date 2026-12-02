@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import Icon from '../../src/components/Icon';
 import {
   View, Text, ScrollView, TouchableOpacity, StyleSheet, TextInput, Alert,
   Animated, Modal, Pressable, useWindowDimensions, PanResponder,
@@ -480,7 +481,7 @@ export default function ProgressionsScreen() {
             <Text style={styles.helpBtnText}>?</Text>
           </TouchableOpacity>
           <TouchableOpacity onPress={() => setSavedOpen(true)} activeOpacity={0.7} style={styles.savedBtn}>
-            <Text style={styles.savedBtnText}>♥</Text>
+            <Icon name="heart" size={15} color="#D45846" />
           </TouchableOpacity>
         </View>
         {/* Root picker — hidden in examples mode since the example's key is fixed */}
@@ -580,7 +581,7 @@ export default function ProgressionsScreen() {
                     }}
                     style={[styles.playCircle, playing && styles.playCircleOn]} activeOpacity={0.85}>
                     <Text style={styles.playGlyph}>
-                      {!isPro ? '🔒' : playing ? '⏸' : '▶'}
+                      <Icon name={!isPro ? 'lock' : playing ? 'pause' : 'play'} size={20} />
                     </Text>
                   </TouchableOpacity>
                   <TouchableOpacity onPress={() => goTo((activeIdx + 1) % count)} style={styles.navBtn} activeOpacity={0.7}>
@@ -659,7 +660,7 @@ export default function ProgressionsScreen() {
                       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                         <Text style={[styles.progName, selectedProg.name === p.name && subMode === 'common' && styles.progNameActive]}
                           numberOfLines={1}>{p.name}</Text>
-                        {locked && <Text style={{ fontSize: 12 }}>🔒</Text>}
+                        {locked && <Icon name="lock" size={12} color={COLORS.textMuted} />}
                       </View>
                       <View style={styles.progMeta}>
                         <View style={styles.badge}><Text style={styles.badgeTxt}>{p.genre}</Text></View>
@@ -928,7 +929,7 @@ export default function ProgressionsScreen() {
               </TouchableOpacity>
             </View>
             <Text style={styles.saveHint}>
-              Find it again under My progressions in the Custom list, or in the ♥ Saved sheet.
+              Find it again under My progressions in the Custom list, or in the Saved sheet.
             </Text>
           </View>
         </View>

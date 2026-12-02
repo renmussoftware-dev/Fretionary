@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
+import Icon from './Icon';
+import { tapLight, tapSelect } from '../utils/haptics';
 import {
   View, Text, TouchableOpacity, StyleSheet, Animated,
 } from 'react-native';
@@ -48,10 +50,12 @@ export default function Metronome() {
   }, [running, beatAnim]);
 
   function bumpBpm(delta: number) {
+    tapSelect();
     setBpm(b => Math.max(BPM_MIN, Math.min(BPM_MAX, b + delta)));
   }
 
   function tapTempo() {
+    tapLight();
     const now = Date.now();
     const taps = tapTimesRef.current.filter(t => now - t < TAP_WINDOW_MS);
     taps.push(now);
@@ -125,7 +129,7 @@ export default function Metronome() {
         {TIME_SIGS.map((s, i) => (
           <TouchableOpacity
             key={s.name}
-            onPress={() => setSigIdx(i)}
+            onPress={() => { tapSelect(); setSigIdx(i); }}
             activeOpacity={0.7}
             style={[styles.sigPill, i === sigIdx && styles.sigPillActive]}
           >
@@ -142,10 +146,10 @@ export default function Metronome() {
       }}>
         <TouchableOpacity
           activeOpacity={0.85}
-          onPress={() => setRunning(v => !v)}
+          onPress={() => { tapLight(); setRunning(v => !v); }}
           style={[styles.playCircle, running && styles.playCircleOn]}
         >
-          <Text style={styles.playGlyph}>{running ? '■' : '▶'}</Text>
+          <Text style={styles.playGlyph}><Icon name={running ? 'stop' : 'play'} size={30} /></Text>
         </TouchableOpacity>
       </Animated.View>
     </View>

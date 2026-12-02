@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Icon from '../Icon';
+import { tapLight, tapSelect, tapSuccess } from '../../utils/haptics';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { COLORS, FONT_FAMILY, RADIUS, SPACE, makeStyles } from '../../constants/theme';
@@ -112,6 +114,7 @@ export default function ExercisePlayer({ def, initialRoot, sessionLabel, onFinis
   useFocusEffect(useCallback(() => () => setRunning(false), []));
 
   function toggle() {
+    tapLight();
     if (running) {
       setRunning(false);
       return;
@@ -122,6 +125,7 @@ export default function ExercisePlayer({ def, initialRoot, sessionLabel, onFinis
   }
 
   function bumpBpm(delta: number) {
+    tapSelect();
     setBpm(b => Math.max(BPM_MIN, Math.min(BPM_MAX, b + delta)));
   }
 
@@ -136,6 +140,7 @@ export default function ExercisePlayer({ def, initialRoot, sessionLabel, onFinis
   function finish(clean: boolean) {
     setRunning(false);
     if (clean) {
+      tapSuccess();
       setCelebrate({ prevBest: stat?.bestBpm ?? null });
       return;
     }
@@ -153,7 +158,8 @@ export default function ExercisePlayer({ def, initialRoot, sessionLabel, onFinis
   const variantOptions = useMemo(
     () => (def.variants ?? []).map(v => ({
       value: v,
-      label: def.variantKind === 'scale' && !isPro && !isScaleFree(v) ? `🔒 ${v}` : v,
+      label: v,
+      locked: def.variantKind === 'scale' && !isPro && !isScaleFree(v),
     })),
     [def, isPro],
   );
@@ -237,7 +243,7 @@ export default function ExercisePlayer({ def, initialRoot, sessionLabel, onFinis
       {!timeUp && (
         <TouchableOpacity onPress={toggle} activeOpacity={0.85} style={[styles.primaryBtn, running && styles.primaryBtnOn]}>
           <Text style={styles.primaryBtnText}>
-            {running ? `❚❚  Pause · ${clock(secondsLeft)}` : started ? `▶  Resume · ${clock(secondsLeft)}` : `▶  Start · ${clock(secondsLeft)}`}
+            <Icon name={running ? 'pause' : 'play'} size={14} />{`  ${running ? 'Pause' : started ? 'Resume' : 'Start'} · ${clock(secondsLeft)}`}
           </Text>
         </TouchableOpacity>
       )}

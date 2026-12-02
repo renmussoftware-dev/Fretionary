@@ -1,4 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
+import Icon from '../../src/components/Icon';
+import { tapLight, tapSelect } from '../../src/utils/haptics';
 import {
   View, Text, ScrollView, TouchableOpacity, StyleSheet,
   Animated, Pressable, useWindowDimensions, PanResponder,
@@ -131,6 +133,7 @@ export default function ChordsScreen() {
   }
 
   function selectChord(key: string) {
+    tapSelect();
     const apply = () => {
       setSelectedChord(key);
       addRecent({ kind: 'chord', root, chordKey: key });
@@ -146,6 +149,7 @@ export default function ChordsScreen() {
   }
 
   function resolveTo(offset: number, targetType: string) {
+    tapSelect();
     const newRoot = (root + offset + 12) % 12;
     const apply = () => {
       setRoot(newRoot);
@@ -185,12 +189,13 @@ export default function ChordsScreen() {
             <Text style={styles.helpBtnText}>?</Text>
           </TouchableOpacity>
           <TouchableOpacity onPress={() => setSavedOpen(true)} activeOpacity={0.7} style={styles.savedBtn}>
-            <Text style={styles.savedBtnText}>♥ Saved</Text>
+            <Text style={styles.savedBtnText}><Icon name="heart" size={12} />{' Saved'}</Text>
           </TouchableOpacity>
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.noteRow}>
           {NOTES.map((note, i) => (
             <TouchableOpacity key={note} onPress={() => {
+                tapSelect();
                 setRoot(i);
                 addRecent({ kind: 'chord', root: i, chordKey: selectedChord });
                 const voicings = getChordVoicings(i, selectedChord);
@@ -246,6 +251,7 @@ export default function ChordsScreen() {
               hear it again while viewing the detail card. */}
           <TouchableOpacity
             onPress={() => {
+              tapLight();
               const voicings = getChordVoicings(root, selectedChord);
               if (voicings.length > 0) {
                 playChord(voicings[0].frets);
@@ -255,7 +261,7 @@ export default function ChordsScreen() {
             style={styles.playChordBtn}
             activeOpacity={0.85}
           >
-            <Text style={styles.playChordBtnText}>▶  Play chord</Text>
+            <Text style={styles.playChordBtnText}><Icon name="play" size={13} />{'  Play chord'}</Text>
           </TouchableOpacity>
 
           {/* Interval structure — colored circle + long-form name per interval */}
@@ -306,7 +312,7 @@ export default function ChordsScreen() {
                         <Text style={styles.resCardName} numberOfLines={1}>
                           {chordRootName(targetRoot, r.targetType)} {r.targetType}
                         </Text>
-                        {locked && <Text style={styles.resCardLock}>🔒</Text>}
+                        {locked && <Icon name="lock" size={11} color={COLORS.textMuted} style={styles.resCardLock} />}
                       </View>
                       <View style={styles.resCardBadge}>
                         <Text style={styles.resCardBadgeText}>{r.intervalLabel}</Text>
@@ -345,7 +351,7 @@ export default function ChordsScreen() {
                     </Text>
                     <Text style={styles.chordIntervals} numberOfLines={1}>{ch.intervalNames.join(' · ')}</Text>
                   </View>
-                  {locked && <Text style={{ fontSize: 12, marginRight: 4 }}>🔒</Text>}
+                  {locked && <Icon name="lock" size={12} color={COLORS.textMuted} style={{ marginRight: 4 }} />}
                 </TouchableOpacity>
               );
             })}

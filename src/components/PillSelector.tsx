@@ -1,4 +1,6 @@
 import React from 'react';
+import Icon from './Icon';
+import { tapSelect } from '../utils/haptics';
 import { ScrollView, TouchableOpacity, Text, StyleSheet, View } from 'react-native';
 import { COLORS, FONT_FAMILY, RADIUS, SPACE, makeStyles } from '../constants/theme';
 
@@ -7,6 +9,8 @@ interface Option {
   value: string;
   color?: string;
   dotColor?: string;
+  // Shows a lock before the label (a Pro option on the free tier).
+  locked?: boolean;
 }
 
 interface Props {
@@ -32,7 +36,7 @@ export default function PillSelector({ options, value, onChange, allowDeselect =
           return (
             <TouchableOpacity
               key={opt.value}
-              onPress={() => onChange(allowDeselect && active ? null : opt.value)}
+              onPress={() => { tapSelect(); onChange(allowDeselect && active ? null : opt.value); }}
               style={[
                 styles.pill,
                 active && { backgroundColor: COLORS.surfaceActive, borderColor: ringColor },
@@ -43,7 +47,7 @@ export default function PillSelector({ options, value, onChange, allowDeselect =
                 <View style={[styles.dot, { backgroundColor: opt.dotColor }]} />
               )}
               <Text style={[styles.text, active && styles.textActive]}>
-                {opt.label}
+                {opt.locked && <><Icon name="lock" size={11} />{' '}</>}{opt.label}
               </Text>
             </TouchableOpacity>
           );

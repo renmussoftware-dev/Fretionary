@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { tapError, tapSuccess } from '../../utils/haptics';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
 import { COLORS, RADIUS, SPACE, makeStyles } from '../../constants/theme';
 import { NOTES, OPEN_STRINGS, NOTE_DISPLAY } from '../../constants/music';
@@ -85,10 +86,12 @@ export default function NameTheNoteDrill({ difficulty, onComplete, onExit }: Pro
     setPickedNoteClass(nc);
     if (nc === question.noteClass) {
       setFeedback('correct');
+      tapSuccess();
       correctRef.current += 1;
       setCorrect(correctRef.current);
     } else {
       setFeedback('wrong');
+      tapError();
     }
     advanceTimerRef.current = setTimeout(() => advance(), 700);
   }

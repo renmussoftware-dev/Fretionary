@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { tapError, tapSuccess } from '../../utils/haptics';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
 import { COLORS, RADIUS, SPACE, makeStyles } from '../../constants/theme';
 import { NOTES, OPEN_STRINGS, STRING_NAMES, NOTE_DISPLAY } from '../../constants/music';
@@ -117,10 +118,12 @@ export default function StringDrill({ difficulty, onComplete, onExit }: Props) {
     const correctClass = (OPEN_STRINGS[stringIdx] + currentFret) % 12;
     if (nc === correctClass) {
       setFeedback('correct');
+      tapSuccess();
       correctRef.current += 1;
       setCorrect(correctRef.current);
     } else {
       setFeedback('wrong');
+      tapError();
     }
     advanceTimerRef.current = setTimeout(() => advance(), 700);
   }

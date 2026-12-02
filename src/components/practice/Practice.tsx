@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import Icon from '../Icon';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { router } from 'expo-router';
 import { COLORS, RADIUS, SPACE, makeStyles } from '../../constants/theme';
@@ -149,7 +150,7 @@ export default function Practice({ onScrollTop = () => {} }: Props) {
           <View style={styles.modeHeader}>
             <Text style={styles.modeTitle}>{m.title}</Text>
             {!isPracticeFree(m.mode, 'beginner') && !isPro && (
-              <Text style={styles.modePro}>🔒 PRO</Text>
+              <Text style={styles.modePro}><Icon name="lock" size={10} /> PRO</Text>
             )}
           </View>
           <Text style={styles.modeTagline}>{m.tagline}</Text>
@@ -166,7 +167,7 @@ export default function Practice({ onScrollTop = () => {} }: Props) {
                   style={[styles.diffPill, locked && styles.diffPillLocked]}
                 >
                   <Text style={[styles.diffLabel, locked && styles.diffLocked]}>
-                    {locked ? '🔒 ' : ''}{DIFFICULTY[d].label}
+                    {locked && <><Icon name="lock" size={11} />{' '}</>}{DIFFICULTY[d].label}
                   </Text>
                   <Text style={styles.diffDesc}>{DIFFICULTY[d].desc}</Text>
                 </TouchableOpacity>

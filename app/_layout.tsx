@@ -12,6 +12,7 @@ import {
   JetBrainsMono_600SemiBold,
   JetBrainsMono_700Bold,
 } from '@expo-google-fonts/jetbrains-mono';
+import { Ionicons } from '@expo/vector-icons';
 import Onboarding from '../src/components/Onboarding';
 import { initAnalytics, maybePromptATT, logTutorialComplete } from '../src/utils/analytics';
 import { useStore, PAYWALL_PROMPT_MIN_ACTIONS } from '../src/store/useStore';
@@ -47,6 +48,9 @@ export default function RootLayout() {
     JetBrainsMono_500Medium,
     JetBrainsMono_600SemiBold,
     JetBrainsMono_700Bold,
+    // Icon glyphs, loaded up front so locks and play buttons never render
+    // blank on a first paint.
+    ...Ionicons.font,
   });
 
   useEffect(() => {

@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import Icon from './Icon';
 import {
   View, Text, TextInput, TouchableOpacity, Pressable, ScrollView, Modal,
   StyleSheet, Alert,
@@ -460,7 +461,7 @@ export default function MapBuilder() {
                       { text: 'Delete', style: 'destructive', onPress: () => deleteMap(m.id) },
                     ])}
                     style={styles.sheetDelete} activeOpacity={0.7}>
-                    <Text style={styles.sheetDeleteText}>✕</Text>
+                    <Icon name="close" size={16} color={COLORS.textFaint} />
                   </TouchableOpacity>
                 </View>
               ))}

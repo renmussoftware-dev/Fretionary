@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { tapError, tapLight, tapSuccess } from '../../utils/haptics';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { COLORS, RADIUS, SPACE, makeStyles } from '../../constants/theme';
 import { NOTES, OPEN_STRINGS, NOTE_DISPLAY } from '../../constants/music';
@@ -101,6 +102,7 @@ export default function FindTheNoteDrill({ difficulty, onComplete, onExit }: Pro
     if (noteClass === target) {
       const next = [...foundFrets, { stringIdx, fret }];
       setFoundFrets(next);
+      if (next.length === allTargetPositions.length) tapSuccess(); else tapLight();
       // All instances found?
       if (next.length === allTargetPositions.length) {
         if (!mistakeThisTarget) {
@@ -112,6 +114,7 @@ export default function FindTheNoteDrill({ difficulty, onComplete, onExit }: Pro
       }
     } else {
       setMistakeThisTarget(true);
+      tapError();
       setWrongFlash({ stringIdx, fret });
       if (wrongTimerRef.current) clearTimeout(wrongTimerRef.current);
       wrongTimerRef.current = setTimeout(() => setWrongFlash(null), 500);

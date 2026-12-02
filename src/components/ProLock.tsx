@@ -1,4 +1,5 @@
 import React from 'react';
+import Icon from './Icon';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { router } from 'expo-router';
 import { COLORS, RADIUS, makeStyles } from '../constants/theme';
@@ -12,7 +13,7 @@ export function ProLockBadge({ size = 'sm', style }: Props) {
   const styles = useStyles();
   return (
     <View style={[styles.badge, size === 'md' && styles.badgeMd, style]}>
-      <Text style={[styles.lock, size === 'md' && styles.lockMd]}>🔒</Text>
+      <Icon name="lock" size={size === 'md' ? 13 : 9} color={COLORS.textMuted} />
     </View>
   );
 }
@@ -54,7 +55,7 @@ export function ProBanner() {
       onPress={() => router.push('/paywall')}
       activeOpacity={0.85}
     >
-      <Text style={styles.bannerText}>🔒 Unlock all features with Pro</Text>
+      <Text style={styles.bannerText}><Icon name="lock" size={12} /> Unlock all features with Pro</Text>
       <Text style={styles.bannerCta}>Upgrade →</Text>
     </TouchableOpacity>
   );

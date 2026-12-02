@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import Icon from './Icon';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { COLORS, FONT_FAMILY, RADIUS, SPACE, makeStyles } from '../constants/theme';
 import { useStore } from '../store/useStore';
@@ -71,12 +72,12 @@ export default function DailyPickCard() {
               day. */}
           {currentStreak > 0 && (
             <Text style={styles.streakText}>
-              🔥 {currentStreak} day streak!
+              <Icon name="flame" size={12} />{` ${currentStreak} day streak!`}
             </Text>
           )}
         </View>
         <Text style={styles.title} numberOfLines={1}>
-          {locked ? '🔒  ' : ''}{pick.fullName}
+          {locked && <><Icon name="lock" size={14} />{'  '}</>}{pick.fullName}
         </Text>
         <Text style={styles.desc} numberOfLines={2}>{pick.description}</Text>
       </View>

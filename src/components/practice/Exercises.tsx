@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import Icon from '../Icon';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { router } from 'expo-router';
 import { COLORS, FONT_FAMILY, RADIUS, SPACE, makeStyles } from '../../constants/theme';
@@ -138,7 +139,7 @@ export default function Exercises({ tabs, onScrollTop }: Props) {
               <Text style={[styles.sessionItem, locked && styles.lockedText]} numberOfLines={1}>
                 {it.def.title}
               </Text>
-              <Text style={styles.sessionMeta}>{locked ? '🔒 PRO' : `${it.minutes} min`}</Text>
+              <Text style={styles.sessionMeta}>{locked ? <><Icon name="lock" size={10} /> PRO</> : `${it.minutes} min`}</Text>
             </TouchableOpacity>
           );
         })}
@@ -205,7 +206,7 @@ export default function Exercises({ tabs, onScrollTop }: Props) {
                     <Text style={styles.exSummary}>{def.summary}</Text>
                   </View>
                   {locked ? (
-                    <Text style={styles.exPro}>🔒 PRO</Text>
+                    <Text style={styles.exPro}><Icon name="lock" size={10} /> PRO</Text>
                   ) : (
                     <Text style={styles.exMeta}>
                       {stat?.bestBpm ? `${stat.bestBpm} bpm` : `${def.minutes} min`}

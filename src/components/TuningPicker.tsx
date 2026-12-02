@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import Icon from './Icon';
 import {
   View, Text, TouchableOpacity, StyleSheet, Modal, ScrollView, Pressable,
 } from 'react-native';
@@ -53,7 +54,7 @@ export default function TuningPicker({ forcedStandard = false }: Props) {
           <Text style={styles.buttonValue} numberOfLines={1}>
             {displayTuning.shortName}
           </Text>
-          {!forcedStandard && <Text style={styles.buttonChevron}>⌄</Text>}
+          {!forcedStandard && <Icon name="chevronDown" size={12} color={COLORS.textMuted} />}
         </View>
       </TouchableOpacity>
 
@@ -86,7 +87,7 @@ export default function TuningPicker({ forcedStandard = false }: Props) {
                         <Text style={[styles.rowName, active && styles.rowNameActive]}>
                           {t.name}
                         </Text>
-                        {locked && <Text style={styles.lockBadge}>🔒 PRO</Text>}
+                        {locked && <Text style={styles.lockBadge}><Icon name="lock" size={9} /> PRO</Text>}
                         {active && <Text style={styles.activeDot}>●</Text>}
                       </View>
                       <Text style={styles.rowStrings}>

@@ -1,4 +1,5 @@
 import React from 'react';
+import { tapSelect, tapSuccess } from '../utils/haptics';
 import { TouchableOpacity, StyleSheet, View, Text } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { COLORS, makeStyles } from '../constants/theme';
@@ -22,7 +23,7 @@ export default function HeartButton({ item, size = 'md', withLabel = false }: Pr
 
   return (
     <TouchableOpacity
-      onPress={() => toggleFavorite(item)}
+      onPress={() => { if (isFavorite) tapSelect(); else tapSuccess(); toggleFavorite(item); }}
       activeOpacity={0.7}
       hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
       style={[styles.btn, withLabel && styles.btnWithLabel]}

@@ -78,7 +78,7 @@ export default function Progress() {
         title="Scales explored"
         done={totals.scales.done}
         total={totals.scales.total}
-        hint="Tap ▶ Hear scale on the Fretboard tab to count a scale."
+        hint="Tap Hear scale on the Fretboard tab to count a scale."
       />
       <ProgressBar
         title="Chords learned"
@@ -90,7 +90,7 @@ export default function Progress() {
         title="Progressions played"
         done={totals.progressions.done}
         total={totals.progressions.total}
-        hint="Play a named progression via ▶ on the Progressions tab."
+        hint="Play a named progression with the play button on the Progressions tab."
       />
 
       {/* Next-up suggestion */}

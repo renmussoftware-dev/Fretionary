@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { tapSelect } from '../utils/haptics';
 import { View, Text, TouchableOpacity, Animated } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Line, Text as SvgText } from 'react-native-svg';
@@ -238,7 +239,7 @@ export default function Onboarding({ onDone }: Props) {
                 return (
                   <TouchableOpacity
                     key={g.key}
-                    onPress={() => setGoalKey(g.key)}
+                    onPress={() => { tapSelect(); setGoalKey(g.key); }}
                     activeOpacity={0.8}
                     accessibilityRole="radio"
                     accessibilityState={{ selected }}

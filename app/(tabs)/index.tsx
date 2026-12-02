@@ -1,4 +1,6 @@
 import React from 'react';
+import Icon from '../../src/components/Icon';
+import { tapLight, tapSelect } from '../../src/utils/haptics';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity, useWindowDimensions } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -155,6 +157,7 @@ export default function FretboardScreen() {
   const markTapHintSeen = useStore(s => s.markTapHintSeen);
   const handleNotePress = React.useCallback((midi: number) => {
     markTapHintSeen();
+    tapLight();
     playMidi(midi);
   }, [markTapHintSeen, playMidi]);
 
@@ -189,6 +192,7 @@ export default function FretboardScreen() {
   // Pro-only scales are gated; free scales play freely.
   // Tap-again-to-stop pattern.
   function handlePlayScale() {
+    tapLight();
     if (playingScale) {
       stopProgression();
       setPlayingScale(false);
@@ -284,6 +288,7 @@ export default function FretboardScreen() {
   }
 
   function handleTriadTap(i: number) {
+    tapLight();
     if (i === triadIdx) {
       setTriadIdx(null);
       return;
@@ -341,11 +346,11 @@ export default function FretboardScreen() {
                 const locked = !isPro && !isScaleFree(opt.value);
                 return (
                   <TouchableOpacity key={opt.value}
-                    onPress={() => locked ? requirePro(() => setScaleKey(opt.value), opt.label) : setScaleKey(opt.value)}
+                    onPress={() => { tapSelect(); locked ? requirePro(() => setScaleKey(opt.value), opt.label) : setScaleKey(opt.value); }}
                     style={[styles.pill, scaleKey === opt.value && styles.pillActive, locked && styles.pillLocked]}
                     activeOpacity={0.7}>
                     <Text style={[styles.pillText, scaleKey === opt.value && styles.pillTextActive]}>
-                      {locked ? '🔒 ' : ''}{opt.label}
+                      {locked && <><Icon name="lock" size={11} />{' '}</>}{opt.label}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -360,7 +365,7 @@ export default function FretboardScreen() {
                 const active = scalePlaybackSpeed === s;
                 return (
                   <TouchableOpacity key={s}
-                    onPress={() => setScalePlaybackSpeed(s)}
+                    onPress={() => { tapSelect(); setScalePlaybackSpeed(s); }}
                     style={[styles.speedPill, active && styles.speedPillActive]}
                     activeOpacity={0.7}>
                     <Text style={[styles.speedPillText, active && styles.speedPillTextActive]}>
@@ -374,7 +379,7 @@ export default function FretboardScreen() {
                 two octaves ascending then descending, at the chosen speed. */}
             <TouchableOpacity onPress={handlePlayScale} style={styles.playScaleBtn} activeOpacity={0.85}>
               <Text style={styles.playScaleBtnText}>
-                {scalePlaybackLocked ? '🔒  ' : ''}{playingScale ? '⏸  Stop' : '▶  Hear scale'}
+                {scalePlaybackLocked && <><Icon name="lock" size={13} />{'  '}</>}<Icon name={playingScale ? 'stop' : 'play'} size={13} />{playingScale ? '  Stop' : '  Hear scale'}
               </Text>
             </TouchableOpacity>
           </View>
@@ -389,11 +394,11 @@ export default function FretboardScreen() {
                 const locked = !isPro && !isChordFree(opt.value);
                 return (
                   <TouchableOpacity key={opt.value}
-                    onPress={() => locked ? requirePro(() => setChordKey(opt.value), `${opt.label} chords`) : setChordKey(opt.value)}
+                    onPress={() => { tapSelect(); locked ? requirePro(() => setChordKey(opt.value), `${opt.label} chords`) : setChordKey(opt.value); }}
                     style={[styles.pill, chordKey === opt.value && styles.pillActive, locked && styles.pillLocked]}
                     activeOpacity={0.7}>
                     <Text style={[styles.pillText, chordKey === opt.value && styles.pillTextActive]}>
-                      {locked ? '🔒 ' : ''}{opt.label}
+                      {locked && <><Icon name="lock" size={11} />{' '}</>}{opt.label}
                     </Text>
                   </TouchableOpacity>
                 );

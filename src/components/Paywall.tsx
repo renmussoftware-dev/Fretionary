@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
+import Icon from './Icon';
+import { tapSelect, tapSuccess } from '../utils/haptics';
 import {
   View, Text, StyleSheet, TouchableOpacity, ScrollView,
   ActivityIndicator, Alert, Linking, Platform,
@@ -96,6 +98,7 @@ export default function Paywall({ context, onClose, onSuccess }: Props) {
       recordPositiveAction();
       // The in-screen confirmation below takes over; its Continue button
       // dismisses the paywall and picks up what the user was doing.
+      tapSuccess();
       setUnlocked('purchased');
     }
   }
@@ -105,6 +108,7 @@ export default function Paywall({ context, onClose, onSuccess }: Props) {
     const success = await restorePurchases();
     setPurchasing(false);
     if (success) {
+      tapSuccess();
       setUnlocked('restored');
     } else {
       const account = Platform.OS === 'ios' ? 'Apple ID' : 'Google account';
@@ -183,7 +187,7 @@ export default function Paywall({ context, onClose, onSuccess }: Props) {
       <View style={styles.header}>
         {onClose && (
           <TouchableOpacity onPress={onClose} style={styles.closeBtn} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
-            <Text style={styles.closeBtnText}>✕</Text>
+            <Icon name="close" size={22} color={COLORS.textMuted} />
           </TouchableOpacity>
         )}
         <Text style={styles.headline}>Unlock the full neck.</Text>
@@ -210,7 +214,7 @@ export default function Paywall({ context, onClose, onSuccess }: Props) {
               <TouchableOpacity
                 key={pkg.identifier}
                 style={[styles.card, selected && styles.cardSelected]}
-                onPress={() => setSelectedIdx(i)}
+                onPress={() => { tapSelect(); setSelectedIdx(i); }}
                 activeOpacity={0.8}
               >
                 {badge && (

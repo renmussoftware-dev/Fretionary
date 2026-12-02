@@ -38,7 +38,7 @@ const CONTENT: Record<HelpTab, Content> = {
         title: 'Play + explore',
         bullets: [
           'Tap any lit note on the neck to hear it, in every mode. It sounds at that exact string and fret, in your tuning.',
-          'In Scales mode, tap "▶ Hear scale" to play the current scale — pick a speed and All / Single highlight.',
+          'In Scales mode, tap "Hear scale" to play the current scale — pick a speed and All / Single highlight.',
           '"Position style" switches the positions between the standard shapes and 3 notes per string (one pattern per scale degree). On pentatonic and blues, 3 per string makes diagonal shapes that run along the neck.',
           'In CAGED mode, pick one of the 5 shapes to see where it sits on the neck plus a reference chord diagram. Switch Major/Minor, and show the full scale, the pentatonic box, the arpeggio or just the chord grip. Each shape repeats 12 frets up.',
           'Change the tuning via the top-right TUNING pill.',
@@ -49,7 +49,7 @@ const CONTENT: Record<HelpTab, Content> = {
         bullets: [
           '"Label size" controls how big the note letters inside the dots are.',
           '"Fret range" zooms into just part of the neck (0–5, 5–12, etc.) — great for focusing on one position.',
-          'Tap the ♥ icon to save what you’re looking at; access saved items via the same icon.',
+          'Tap the heart icon to save what you’re looking at; access saved items via the same icon.',
         ],
       },
     ],
@@ -71,7 +71,7 @@ const CONTENT: Record<HelpTab, Content> = {
         title: 'Use the diagram',
         bullets: [
           'Swipe or use the arrows below the diagram to step through voicings up the neck.',
-          'The "▶ Play chord" button plays the chord through your speakers.',
+          'The "Play chord" button plays the chord through your speakers.',
           'Resolution suggestions below show where this chord commonly moves next.',
         ],
       },
@@ -95,7 +95,7 @@ const CONTENT: Record<HelpTab, Content> = {
         title: 'Play it back',
         bullets: [
           'Adjust the BPM at the top-right to change tempo.',
-          'The "▶" button loops the progression with auto-strumming.',
+          'The play button loops the progression with auto-strumming.',
           'Tap any chord in the strip to skip to that beat.',
         ],
       },
