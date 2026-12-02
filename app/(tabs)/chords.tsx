@@ -55,7 +55,7 @@ export default function ChordsScreen() {
       const key = pendingNav.chordKey;
       setPendingNav(null);
       if (!isPro && !isChordFree(key)) {
-        requirePro(() => setSelectedChord(key));
+        requirePro(() => setSelectedChord(key), `${key} chords`);
       } else {
         setSelectedChord(key);
       }
@@ -141,7 +141,7 @@ export default function ChordsScreen() {
         recordChordLearned(key);
       }
     };
-    if (!isChordFree(key)) { requirePro(apply); return; }
+    if (!isChordFree(key)) { requirePro(apply, `${key} chords`); return; }
     apply();
   }
 
@@ -157,7 +157,7 @@ export default function ChordsScreen() {
         recordChordLearned(targetType);
       }
     };
-    if (!isChordFree(targetType)) { requirePro(apply); return; }
+    if (!isChordFree(targetType)) { requirePro(apply, `${targetType} chords`); return; }
     apply();
   }
 

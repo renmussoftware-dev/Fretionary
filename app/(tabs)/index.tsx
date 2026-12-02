@@ -220,7 +220,7 @@ export default function FretboardScreen() {
         },
       );
     };
-    if (scalePlaybackLocked) { requirePro(apply); return; }
+    if (scalePlaybackLocked) { requirePro(apply, `${scaleKey} playback`); return; }
     apply();
   }
 
@@ -330,7 +330,7 @@ export default function FretboardScreen() {
                 const locked = !isPro && !isScaleFree(opt.value);
                 return (
                   <TouchableOpacity key={opt.value}
-                    onPress={() => locked ? requirePro(() => setScaleKey(opt.value)) : setScaleKey(opt.value)}
+                    onPress={() => locked ? requirePro(() => setScaleKey(opt.value), opt.label) : setScaleKey(opt.value)}
                     style={[styles.pill, scaleKey === opt.value && styles.pillActive, locked && styles.pillLocked]}
                     activeOpacity={0.7}>
                     <Text style={[styles.pillText, scaleKey === opt.value && styles.pillTextActive]}>
@@ -378,7 +378,7 @@ export default function FretboardScreen() {
                 const locked = !isPro && !isChordFree(opt.value);
                 return (
                   <TouchableOpacity key={opt.value}
-                    onPress={() => locked ? requirePro(() => setChordKey(opt.value)) : setChordKey(opt.value)}
+                    onPress={() => locked ? requirePro(() => setChordKey(opt.value), `${opt.label} chords`) : setChordKey(opt.value)}
                     style={[styles.pill, chordKey === opt.value && styles.pillActive, locked && styles.pillLocked]}
                     activeOpacity={0.7}>
                     <Text style={[styles.pillText, chordKey === opt.value && styles.pillTextActive]}>
@@ -418,7 +418,7 @@ export default function FretboardScreen() {
               </View>
 
               <TouchableOpacity
-                onPress={() => requirePro(() => {})}
+                onPress={() => requirePro(() => {}, 'Identify mode')}
                 activeOpacity={0.85}
                 style={styles.identifyUnlockBtn}
               >
@@ -541,7 +541,7 @@ export default function FretboardScreen() {
               onChange={v => {
                 // 3NPS pattern 1 is a free preview; the rest are Pro.
                 const freePreview = positionSystem === '3nps' && v === '0';
-                if (v !== null && v !== 'all' && !isPro && !freePreview) { requirePro(() => setActivePosition(Number(v))); return; }
+                if (v !== null && v !== 'all' && !isPro && !freePreview) { requirePro(() => setActivePosition(Number(v)), 'individual scale positions'); return; }
                 setActivePosition(v === null || v === 'all' ? null : Number(v));
               }}
               allowDeselect={false} />
@@ -636,7 +636,7 @@ export default function FretboardScreen() {
             <PillSelector label="CAGED shape" options={cagedOptions}
               value={activeCaged ?? 'all'}
               onChange={v => {
-                if (v !== null && v !== 'all' && !isPro) { requirePro(() => setActiveCaged(v)); return; }
+                if (v !== null && v !== 'all' && !isPro) { requirePro(() => setActiveCaged(v), 'individual CAGED shapes'); return; }
                 setActiveCaged(v === 'all' ? null : v);
               }}
               allowDeselect={false} />
@@ -740,7 +740,7 @@ export default function FretboardScreen() {
     return (
       <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
         <View style={styles.landscapeWrap}>
-          <Fretboard />
+          <Fretboard onNotePress={playMidi} />
         </View>
       </SafeAreaView>
     );
@@ -754,7 +754,7 @@ export default function FretboardScreen() {
         /* ── iPad: fretboard fills top, controls in scrollable row below ── */
         <View style={styles.tabletLayout}>
           <View style={styles.tabletFbWrap}>
-            <Fretboard />
+            <Fretboard onNotePress={playMidi} />
           </View>
           <ScrollView style={styles.tabletControls} showsVerticalScrollIndicator={false}>
             {controlsContent}
@@ -765,7 +765,7 @@ export default function FretboardScreen() {
         /* ── Phone: original vertical stack ── */
         <View style={{ flex: 1 }}>
           <View style={styles.fbWrap}>
-            <Fretboard />
+            <Fretboard onNotePress={playMidi} />
           </View>
           <ScrollView style={styles.controls} showsVerticalScrollIndicator={false}>
 

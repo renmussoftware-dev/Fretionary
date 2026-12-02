@@ -127,7 +127,7 @@ export default function ExercisePlayer({ def, initialRoot, sessionLabel, onFinis
 
   function pickVariant(v: string) {
     if (def.variantKind === 'scale' && !isPro && !isScaleFree(v)) {
-      requirePro(() => setVariant(v));
+      requirePro(() => setVariant(v), v);
       return;
     }
     setVariant(v);

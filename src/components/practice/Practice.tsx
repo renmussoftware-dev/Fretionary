@@ -57,7 +57,7 @@ export default function Practice({ onScrollTop = () => {} }: Props) {
       setStage('drill');
     };
     if (!isPro && !free) {
-      requirePro(launch);
+      requirePro(launch, `${MODES.find(m => m.mode === mode)?.title ?? 'This drill'} · ${DIFFICULTY[difficulty].label}`);
       return;
     }
     launch();

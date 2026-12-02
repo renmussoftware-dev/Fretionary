@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, ScrollView, View, StyleSheet, useWindowDimensions } from 'react-native';
 import Svg, {
   Rect, Circle, Line, Polyline, Text as SvgText, G, Defs, LinearGradient, RadialGradient, Stop,
@@ -46,13 +46,23 @@ const TRIAD_DIM_OPACITY = 0.22;
 const TRIAD_DIM_SCALE = 0.82;
 const TRIAD_PULSE_MS = 1000;
 
+// Tap-to-hear: the ring that expands from a tapped note.
+const TAP_PULSE_MS = 420;
+
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 // Outline colors for triad shapes on a string set, by inversion
 // (root position / 1st / 2nd). Exported so the controls can show a legend.
 export const INVERSION_COLORS = [POSITION_COLORS[0].fill, POSITION_COLORS[1].fill, POSITION_COLORS[3].fill];
 
-export default function Fretboard() {
+interface Props {
+  // Called with the MIDI pitch of a tapped note so the screen can sound it.
+  // The audio engine lives on the screen, not here: every useAudioEngine
+  // instance loads its own copy of the sample set.
+  onNotePress?: (midi: number) => void;
+}
+
+export default function Fretboard({ onNotePress }: Props) {
   const styles = useStyles();
   const { width: screenW, height: screenH } = useWindowDimensions();
   // Shortest edge — a phone turned landscape must not classify as a tablet.
@@ -86,6 +96,20 @@ export default function Fretboard() {
     loop.start();
     return () => loop.stop();
   }, [triadKey, pulse]);
+  // Tap-to-hear feedback: one ring expands from the tapped cell. A fresh tap
+  // restarts it, on the same cell or another.
+  const [tapCell, setTapCell] = useState<string | null>(null);
+  const tapPulse = useRef(new Animated.Value(0)).current;
+  function pulseCell(key: string) {
+    setTapCell(key);
+    tapPulse.stopAnimation();
+    tapPulse.setValue(0);
+    Animated.timing(tapPulse, {
+      toValue: 1, duration: TAP_PULSE_MS,
+      easing: Easing.out(Easing.quad), useNativeDriver: false,
+    }).start(({ finished }) => { if (finished) setTapCell(null); });
+  }
+
   // Only used in Custom mode — every fret position becomes a tap target
   // that toggles just that one position on/off (not every instance of the
   // pitch), so the user can fill in the neck themselves.
@@ -149,6 +173,22 @@ export default function Fretboard() {
   const activeTuning = mode === 'caged' ? STANDARD_TUNING : getTuning(tuningId);
   const noteClasses = useMemo(() => tuningNoteClasses(activeTuning), [activeTuning]);
   const stringNames = activeTuning.stringNames;
+
+  // Sounding pitch of a cell. Rows run high→low, tuning.midi runs low→high.
+  function cellMidi(s: number, f: number) {
+    return activeTuning.midi[STR_COUNT - 1 - s] + f;
+  }
+
+  // Every lit note sounds when tapped, in every mode. In Identify (Pro) the
+  // tap also toggles the position, and only sounds when it adds the note —
+  // taking a note away shouldn't play it.
+  function handleCellPress(s: number, f: number, ni: number, editable: boolean) {
+    const adding = !editable || !isCustomSelected(s, f, ni);
+    if (editable) toggleCustomCell(s, f, noteClasses);
+    if (!adding) return;
+    pulseCell(`${s}:${f}`);
+    onNotePress?.(cellMidi(s, f));
+  }
 
   const activeNotes = useMemo(() => {
     if (mode === 'chords') return getChordNotes(root, chordKey);
@@ -542,13 +582,13 @@ export default function Fretboard() {
 
             const inner = (
               <>
-                {/* Oversized transparent hit target for Custom mode — makes
-                    the ~28px note dots comfortable to tap on. Renders behind
-                    the visible dot so touches on either land on the same
-                    handler. */}
-                {isCustom && (
-                  <Circle cx={x} cy={y} r={DOT_R * 1.5} fill="transparent" />
-                )}
+                {/* Oversized transparent hit target — makes the ~28px note
+                    dots comfortable to tap on. Renders behind the visible dot
+                    so touches on either land on the same handler. Custom mode
+                    gets a wider one since its empty positions are targets too;
+                    elsewhere it stops at half the string spacing so
+                    neighbouring strings don't overlap. */}
+                <Circle cx={x} cy={y} r={isCustom ? DOT_R * 1.5 : Math.min(STR_H, FRET_W) / 2} fill="transparent" />
                 {/* Ghost dot on empty Custom positions — subtle visual
                     affordance that the position is tappable. Small enough
                     not to compete with the colored dots for selected notes. */}
@@ -584,6 +624,16 @@ export default function Fretboard() {
                       stroke={isPlaying || isTriadRoot ? ringColor : col.stroke}
                       strokeWidth={isPlaying ? 2.5 : isTriadRoot ? 2 : 1}
                     />
+                    {tapCell === `${s}:${f}` && (
+                      <AnimatedCircle
+                        cx={x} cy={y}
+                        r={tapPulse.interpolate({ inputRange: [0, 1], outputRange: [r, r + 11] })}
+                        fill="none"
+                        stroke={ringColor}
+                        strokeWidth={2.5}
+                        strokeOpacity={tapPulse.interpolate({ inputRange: [0, 1], outputRange: [0.95, 0] })}
+                      />
+                    )}
                     {label ? (
                       <SvgText
                         x={x} y={y + fs / 2 + 1}
@@ -599,12 +649,8 @@ export default function Fretboard() {
               </>
             );
 
-            return isCustom ? (
-              <G key={`${s}-${f}`} opacity={groupOpacity} onPress={() => toggleCustomCell(s, f, noteClasses)}>
-                {inner}
-              </G>
-            ) : (
-              <G key={`${s}-${f}`} opacity={groupOpacity}>
+            return (
+              <G key={`${s}-${f}`} opacity={groupOpacity} onPress={() => handleCellPress(s, f, ni, isCustom)}>
                 {inner}
               </G>
             );

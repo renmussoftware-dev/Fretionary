@@ -25,7 +25,8 @@ const SECTIONS: Section[] = [
     navTo: '/',
     navLabel: 'Open Fretboard',
     features: [
-      { name: 'Scales mode',     desc: '14 scales — Major, modes, pentatonics, blues, harmonic/melodic minor, whole-tone, diminished.', badge: 'mixed' },
+      { name: 'Tap to hear',     desc: 'Tap any lit note on the neck to hear it at that string and fret, in your tuning.', badge: 'free' },
+      { name: 'Scales mode',    desc: '14 scales — Major, modes, pentatonics, blues, harmonic/melodic minor, whole-tone, diminished.', badge: 'mixed' },
       { name: 'Chords mode',     desc: 'Light up any of 42 chord types across the entire neck.', badge: 'mixed' },
       { name: 'CAGED mode',      desc: 'See where each of the 5 CAGED shapes lives for any key — with shape detail, caret-fret indicator, and pedagogical tips.', badge: 'mixed' },
       { name: 'Identify mode',   desc: 'Tap spots on the neck to build a voicing (or quiz yourself filling in the fretboard) and the app names what you built — including partial voicings like no-5 and rootless chords.', badge: 'pro' },

@@ -56,7 +56,7 @@ export default function Exercises({ tabs, onScrollTop }: Props) {
       setActive(next);
       onScrollTop();
     };
-    if (locked) requirePro(launch);
+    if (locked) requirePro(launch, next.def.title);
     else launch();
   }
 

@@ -199,7 +199,7 @@ export default function ProgressionsScreen() {
         setPlaying(false);
       };
       if (!isPro && !isProgressionFree(match.name)) {
-        requirePro(apply);
+        requirePro(apply, match.name);
       } else {
         apply();
       }
@@ -575,7 +575,7 @@ export default function ProgressionsScreen() {
                     <Text style={styles.navTxt}>‹</Text>
                   </TouchableOpacity>
                   <TouchableOpacity onPress={() => {
-                      if (!isPro) { requirePro(() => {}); return; }
+                      if (!isPro) { requirePro(() => {}, 'progression playback'); return; }
                       setPlaying(v => !v);
                     }}
                     style={[styles.playCircle, playing && styles.playCircleOn]} activeOpacity={0.85}>
@@ -651,7 +651,7 @@ export default function ProgressionsScreen() {
                   const locked = !isPro && !isProgressionFree(p.name);
                   return (
                     <TouchableOpacity key={p.name} onPress={() => {
-                      if (locked) { requirePro(() => { pickProg(p); closeDrawer(); }); return; }
+                      if (locked) { requirePro(() => { pickProg(p); closeDrawer(); }, p.name); return; }
                       pickProg(p); closeDrawer();
                     }}
                       style={[styles.progItem, selectedProg.name === p.name && subMode === 'common' && styles.progItemActive, locked && { opacity: 0.5 }]}

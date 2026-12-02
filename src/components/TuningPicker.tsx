@@ -31,11 +31,10 @@ export default function TuningPicker({ forcedStandard = false }: Props) {
       // technically "visible" but its touch handlers are dead, and the tuning
       // dropdown does nothing until the app is reloaded. Closing here keeps
       // only one modal layer active at a time.
-      // The requirePro action callback never fires on the post-purchase path
-      // anyway (requirePro only invokes it when isPro is already true), so
-      // we just close — the user re-opens the picker after upgrading.
+      // The picker stays closed after a purchase; requirePro applies the
+      // tuning itself once the paywall is dismissed.
       setOpen(false);
-      requirePro(() => setTuningId(t.id));
+      requirePro(() => setTuningId(t.id), `${t.name} tuning`);
       return;
     }
     setTuningId(t.id);

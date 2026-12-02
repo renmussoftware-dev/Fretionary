@@ -4,7 +4,6 @@ import {
   ActivityIndicator, Alert, Linking, Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
 import { PACKAGE_TYPE } from 'react-native-purchases';
 import type { PurchasesPackage } from 'react-native-purchases';
 import { COLORS, SPACE, RADIUS, makeStyles } from '../constants/theme';
@@ -12,18 +11,35 @@ import { useRevenueCat } from '../hooks/useRevenueCat';
 import { logPaywallView, logInitiateCheckout } from '../utils/analytics';
 import { openSupportEmail } from '../utils/support';
 import { useStore } from '../store/useStore';
+import { SCALES, CHORDS } from '../constants/music';
+import { TUNINGS } from '../constants/tunings';
+
+// Counted from the catalogs so the paywall can't drift from what ships.
+const SCALE_COUNT = Object.keys(SCALES).length;
+const CHORD_COUNT = Object.keys(CHORDS).length;
+const TUNING_COUNT = TUNINGS.length;
 
 interface Props {
+  // What the user tapped to get here ("Dorian", "Open G tuning"). Shown in
+  // the subheadline so the paywall answers the thing they were reaching for.
+  context?: string;
   onClose?: () => void;
   onSuccess?: () => void;
 }
 
-export default function Paywall({ onClose, onSuccess }: Props) {
+export default function Paywall({ context, onClose, onSuccess }: Props) {
   const styles = useStyles();
   const { isLoading, isPro, packages, purchasePackage, restorePurchases } = useRevenueCat();
   const recordPositiveAction = useStore(s => s.recordPositiveAction);
   const [purchasing, setPurchasing] = useState(false);
   const [selectedIdx, setSelectedIdx] = useState(0);
+  // Set when Pro was unlocked on this screen, so the confirmation can say
+  // how. Stays null for a Pro user who simply opened the paywall.
+  const [unlocked, setUnlocked] = useState<'purchased' | 'restored' | null>(null);
+  // Continue on the Pro confirmation goes through onSuccess so the screen
+  // underneath can finish what the user tapped. That covers a fresh unlock
+  // and also a Pro user who hit a gate before their entitlement had loaded.
+  const onContinue = onSuccess ?? onClose;
   const didInitSelection = useRef(false);
 
   // Fire Meta ViewedContent funnel event the first time the paywall mounts
@@ -78,14 +94,9 @@ export default function Paywall({ onClose, onSuccess }: Props) {
       // recordPositiveAction; we never prompt for a review *during* the
       // celebration moment itself).
       recordPositiveAction();
-      Alert.alert(
-        'Welcome to Fretionary Pro! 🎸',
-        'You now have full access to all features.',
-        [{ text: 'Let\'s go!', onPress: () => {
-          onSuccess?.();
-          router.back(); // dismiss paywall — global isPro already updated
-        }}]
-      );
+      // The in-screen confirmation below takes over; its Continue button
+      // dismisses the paywall and picks up what the user was doing.
+      setUnlocked('purchased');
     }
   }
 
@@ -94,14 +105,7 @@ export default function Paywall({ onClose, onSuccess }: Props) {
     const success = await restorePurchases();
     setPurchasing(false);
     if (success) {
-      Alert.alert(
-        'Purchases Restored',
-        'Your Pro access has been restored.',
-        [{ text: 'Let\'s go!', onPress: () => {
-          onSuccess?.();
-          router.back();
-        }}]
-      );
+      setUnlocked('restored');
     } else {
       const account = Platform.OS === 'ios' ? 'Apple ID' : 'Google account';
       Alert.alert('No Purchases Found', `No previous purchases were found for this ${account}.`);
@@ -120,10 +124,11 @@ export default function Paywall({ onClose, onSuccess }: Props) {
     switch (pkg.packageType) {
       case PACKAGE_TYPE.MONTHLY:
         return [
-          'All 14 scales & modes',
-          'Full chord library (36 types)',
-          'All progressions',
-          'Real guitar audio',
+          `All ${SCALE_COUNT} scales, every position and 3-notes-per-string`,
+          `All ${CHORD_COUNT} chord types and every CAGED shape`,
+          'Every progression, with playback',
+          'All practice drills, exercises and the full daily session',
+          `All ${TUNING_COUNT} tunings, Identify mode and Maps`,
           'Cancel anytime',
         ];
       case PACKAGE_TYPE.LIFETIME:
@@ -154,10 +159,16 @@ export default function Paywall({ onClose, onSuccess }: Props) {
       <SafeAreaView style={styles.safe}>
         <View style={styles.proWrap}>
           <Text style={styles.proEmoji}>🎸</Text>
-          <Text style={styles.proTitle}>You're on Pro!</Text>
-          <Text style={styles.proSub}>Full access to all Fretionary features.</Text>
-          {onClose && (
-            <TouchableOpacity style={styles.closeBtnPro} onPress={onClose}>
+          <Text style={styles.proTitle}>
+            {unlocked === 'purchased' ? 'Welcome to Pro' : unlocked === 'restored' ? 'Pro restored' : "You're on Pro!"}
+          </Text>
+          <Text style={styles.proSub}>
+            {unlocked && context
+              ? `Everything is unlocked, starting with ${context}.`
+              : 'Everything in Fretionary is unlocked.'}
+          </Text>
+          {onContinue && (
+            <TouchableOpacity style={styles.closeBtnPro} onPress={onContinue} activeOpacity={0.85}>
               <Text style={styles.closeBtnProText}>Continue</Text>
             </TouchableOpacity>
           )}
@@ -176,13 +187,19 @@ export default function Paywall({ onClose, onSuccess }: Props) {
           </TouchableOpacity>
         )}
         <Text style={styles.headline}>Unlock the full neck.</Text>
-        <Text style={styles.subheadline}>All scales. All chords. Real guitar audio.</Text>
+        <Text style={styles.subheadline}>
+          {context
+            ? `Pro includes ${context} and everything below.`
+            : 'Every scale, chord, tuning and practice mode.'}
+        </Text>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
         {/* Package cards */}
         {sorted.length === 0 ? (
-          <Text style={styles.noPackages}>No packages available. Check your RevenueCat configuration.</Text>
+          <Text style={styles.noPackages}>
+            Plans couldn't be loaded. Check your connection, then close this screen and try again.
+          </Text>
         ) : (
           sorted.map((pkg, i) => {
             const { title, badge, highlight } = getPackageLabel(pkg);

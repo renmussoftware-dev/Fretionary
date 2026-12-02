@@ -37,6 +37,7 @@ const CONTENT: Record<HelpTab, Content> = {
       {
         title: 'Play + explore',
         bullets: [
+          'Tap any lit note on the neck to hear it, in every mode. It sounds at that exact string and fret, in your tuning.',
           'In Scales mode, tap "▶ Hear scale" to play the current scale — pick a speed and All / Single highlight.',
           '"Position style" switches the positions between the standard shapes and 3 notes per string (one pattern per scale degree). On pentatonic and blues, 3 per string makes diagonal shapes that run along the neck.',
           'In CAGED mode, pick one of the 5 shapes to see where it sits on the neck plus a reference chord diagram. Switch Major/Minor, and show the full scale, the pentatonic box, the arpeggio or just the chord grip. Each shape repeats 12 frets up.',

@@ -298,7 +298,7 @@ export default function MapBuilder() {
           </Text>
           <TouchableOpacity
             style={styles.unlockBtn}
-            onPress={() => requirePro(() => {})}
+            onPress={() => requirePro(() => {}, 'the Maps builder')}
             activeOpacity={0.85}
           >
             <Text style={styles.unlockBtnText}>Unlock with Pro</Text>
