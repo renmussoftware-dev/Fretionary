@@ -16,7 +16,8 @@ import { Ionicons } from '@expo/vector-icons';
 import Onboarding from '../src/components/Onboarding';
 import { initAnalytics, maybePromptATT, logTutorialComplete } from '../src/utils/analytics';
 import { useStore, PAYWALL_PROMPT_MIN_ACTIONS } from '../src/store/useStore';
-import { maybeRequestPushPermission, scheduleStreakReminder } from '../src/utils/notifications';
+import { maybeRequestPushPermission } from '../src/utils/notifications';
+import { syncReminder } from '../src/utils/reminder';
 import { COLORS, loadTheme, useThemeName } from '../src/constants/theme';
 
 const ONBOARDING_KEY = 'fretionary_onboarded_v1';
@@ -37,9 +38,11 @@ export default function RootLayout() {
   const paywallPromptShownAt = useStore(s => s.paywallPromptShownAt);
   const markPaywallPromptShown = useStore(s => s.markPaywallPromptShown);
 
-  // Streak + notification state
+  // Everything the practice reminder depends on. Any change re-schedules it.
   const currentStreak = useStore(s => s.currentStreak);
-  const recordActivity = useStore(s => s.recordActivity);
+  const lastActivityDate = useStore(s => s.lastActivityDate);
+  const reminderEnabled = useStore(s => s.reminderEnabled);
+  const reminderHour = useStore(s => s.reminderHour);
 
   const [fontsLoaded] = useFonts({
     // Map all four weights to a single family alias matching FONT_FAMILY.mono
@@ -92,14 +95,6 @@ export default function RootLayout() {
     }
   }, [showOnboarding]);
 
-  // Record a streak activity for today as soon as we're past onboarding. Any
-  // app open counts — we're trying to build a habit, not gate behind a
-  // specific action. recordActivity is a no-op on subsequent opens the same
-  // calendar day, so this is safe to call freely.
-  useEffect(() => {
-    if (showOnboarding === false) recordActivity();
-  }, [showOnboarding, recordActivity]);
-
   // Push permission ask — gated on the same engagement signal as the proactive
   // paywall (3 favorites). Single-shot via AsyncStorage flag inside the util,
   // so this useEffect can fire freely. After permission resolves (granted or
@@ -107,19 +102,20 @@ export default function RootLayout() {
   useEffect(() => {
     if (showOnboarding !== false) return;
     if (positiveActionCount < PAYWALL_PROMPT_MIN_ACTIONS) return;
-    maybeRequestPushPermission();
+    // Schedule straight away if the user just said yes.
+    maybeRequestPushPermission().then(granted => { if (granted) syncReminder(); });
   }, [showOnboarding, positiveActionCount]);
 
-  // Streak reminder scheduling — every time we know the streak count (and
-  // therefore have permission), schedule a fresh local notification for
-  // tomorrow at 6pm. The util cancels any stale scheduled reminder before
-  // scheduling the new one, so opening the app multiple times in a day
-  // doesn't double-fire. Silently no-ops if permission isn't granted yet.
+  // Practice reminder — re-scheduled whenever the streak, today's practice
+  // or the reminder settings change, so the pending notification is always
+  // current: today at the chosen hour if the user hasn't practiced yet,
+  // otherwise tomorrow. The streak counts practice, not app opens (see
+  // recordActivity in the store), so nothing is recorded here on launch.
+  // Does nothing when reminders are off or permission isn't granted.
   useEffect(() => {
     if (showOnboarding !== false) return;
-    if (currentStreak < 1) return;
-    scheduleStreakReminder(currentStreak);
-  }, [showOnboarding, currentStreak]);
+    syncReminder();
+  }, [showOnboarding, currentStreak, lastActivityDate, reminderEnabled, reminderHour]);
 
   // Proactive paywall — surface the offer once after the user has shown real
   // engagement (favorited PAYWALL_PROMPT_MIN_ACTIONS items), instead of

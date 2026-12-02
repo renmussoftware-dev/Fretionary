@@ -36,6 +36,12 @@ export const DIFFICULTY: Record<PracticeDifficulty, DifficultyConfig> = {
   },
 };
 
+export const DRILL_TITLES = {
+  name: 'Name the Note',
+  find: 'Find the Note',
+  string: 'String Drill',
+} as const;
+
 export const NATURAL_NOTES = [0, 2, 4, 5, 7, 9, 11]; // C D E F G A B
 export const ALL_NOTE_CLASSES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
 

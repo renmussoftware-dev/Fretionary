@@ -82,9 +82,9 @@ const SECTIONS: Section[] = [
   },
   {
     title: 'Progress & Metronome',
-    intro: 'Both live here on the Tools tab.',
+    intro: 'Progress is a tab inside Practice. The metronome is here on the Tools tab.',
     features: [
-      { name: 'Progress',  desc: 'Daily streak, plus counters for scales explored, chords learned, and progressions played.', badge: 'free' },
+      { name: 'Progress',  desc: 'Your practice streak, drill bests, what you have explored, and the daily reminder. The streak counts days you played or drilled something, not days you opened the app.', badge: 'free' },
       { name: 'Metronome', desc: 'BPM 40–240, six time signatures, accent + offbeat clicks, tap-tempo. Drift-corrected.', badge: 'free' },
     ],
   },

@@ -9,7 +9,8 @@ import {
   type PracticeDifficulty,
 } from '../../constants/subscription';
 import { useProGate } from '../../hooks/useProGate';
-import { useStore } from '../../store/useStore';
+import { useStore, drillKey } from '../../store/useStore';
+import Progress from '../Progress';
 import NameTheNoteDrill from './NameTheNoteDrill';
 import FindTheNoteDrill from './FindTheNoteDrill';
 import StringDrill from './StringDrill';
@@ -27,10 +28,12 @@ const DIFFICULTIES: PracticeDifficulty[] = ['beginner', 'intermediate', 'advance
 type Stage = 'menu' | 'drill' | 'results';
 
 // Drills are tap-to-answer quizzes; Exercises are guitar-in-hand play-alongs.
-type Tab = 'drills' | 'exercises';
+// Progress is where the streak, bests and the daily reminder live.
+type Tab = 'drills' | 'exercises' | 'progress';
 const TABS: { tab: Tab; label: string }[] = [
   { tab: 'exercises', label: 'Exercises' },
   { tab: 'drills',    label: 'Drills' },
+  { tab: 'progress',  label: 'Progress' },
 ];
 
 interface Props {
@@ -43,6 +46,10 @@ export default function Practice({ onScrollTop = () => {} }: Props) {
   const styles = useStyles();
   const { isPro, requirePro } = useProGate();
   const recordPositiveAction = useStore(s => s.recordPositiveAction);
+  const recordDrillResult = useStore(s => s.recordDrillResult);
+  const drillStats = useStore(s => s.drillStats);
+  // Whether the round just finished beat the previous best for its drill.
+  const [newBest, setNewBest] = useState(false);
   const [stage, setStage] = useState<Stage>('menu');
   const [activeMode, setActiveMode] = useState<PracticeMode>('name');
   const [activeDifficulty, setActiveDifficulty] = useState<PracticeDifficulty>('beginner');
@@ -65,6 +72,14 @@ export default function Practice({ onScrollTop = () => {} }: Props) {
   }
 
   function handleComplete(r: RoundResult) {
+    const key = drillKey(activeMode, activeDifficulty);
+    const prev = drillStats[key];
+    setNewBest(!!prev && r.total > 0 && (
+      r.correct > prev.bestCorrect
+      || (r.correct === prev.bestCorrect && r.elapsedMs < prev.bestMs)
+    ));
+    // Saves the round, and counts it as today's practice for the streak.
+    if (r.total > 0) recordDrillResult(key, r);
     setResult(r);
     setStage('results');
     // Strong drill performance is a great moment to ask for a rating.
@@ -87,6 +102,11 @@ export default function Practice({ onScrollTop = () => {} }: Props) {
     const accuracy = result.total > 0 ? Math.round((result.correct / result.total) * 100) : 0;
     const seconds = (result.elapsedMs / 1000).toFixed(1);
     const modeMeta = MODES.find(m => m.mode === activeMode);
+    const best = drillStats[drillKey(activeMode, activeDifficulty)];
+    let bestLine: string | null = null;
+    if (newBest) bestLine = 'New best';
+    else if (best && best.plays > 1) bestLine = `Best: ${best.bestCorrect}/${best.bestTotal} in ${(best.bestMs / 1000).toFixed(1)}s`;
+    else if (best) bestLine = 'First round logged';
     return (
       <View style={styles.wrap}>
         <View style={styles.resultsCard}>
@@ -94,6 +114,9 @@ export default function Practice({ onScrollTop = () => {} }: Props) {
           <Text style={styles.resultsBig}>{result.correct} / {result.total}</Text>
           <Text style={styles.resultsAcc}>{accuracy}% accuracy</Text>
           <Text style={styles.resultsTime}>in {seconds}s</Text>
+          {bestLine && (
+            <Text style={[styles.resultsBest, newBest && styles.resultsBestNew]}>{bestLine}</Text>
+          )}
         </View>
 
         <TouchableOpacity onPress={() => startDrill(activeMode, activeDifficulty)} activeOpacity={0.85} style={styles.primaryBtn}>
@@ -123,6 +146,10 @@ export default function Practice({ onScrollTop = () => {} }: Props) {
 
   if (tab === 'exercises') {
     return <Exercises tabs={tabs} onScrollTop={onScrollTop} />;
+  }
+
+  if (tab === 'progress') {
+    return <Progress header={tabs} />;
   }
 
   // Menu
@@ -159,6 +186,7 @@ export default function Practice({ onScrollTop = () => {} }: Props) {
             {DIFFICULTIES.map(d => {
               const free = isPracticeFree(m.mode, d);
               const locked = !isPro && !free;
+              const best = drillStats[drillKey(m.mode, d)];
               return (
                 <TouchableOpacity
                   key={d}
@@ -169,7 +197,9 @@ export default function Practice({ onScrollTop = () => {} }: Props) {
                   <Text style={[styles.diffLabel, locked && styles.diffLocked]}>
                     {locked && <><Icon name="lock" size={11} />{' '}</>}{DIFFICULTY[d].label}
                   </Text>
-                  <Text style={styles.diffDesc}>{DIFFICULTY[d].desc}</Text>
+                  <Text style={styles.diffDesc}>
+                    {DIFFICULTY[d].desc}{best ? ` · Best ${best.bestCorrect}/${best.bestTotal}` : ''}
+                  </Text>
                 </TouchableOpacity>
               );
             })}
@@ -245,6 +275,8 @@ const useStyles = makeStyles(COLORS => ({
   resultsBig: { fontSize: 56, fontWeight: '800', color: COLORS.text, lineHeight: 60 },
   resultsAcc: { fontSize: 16, fontWeight: '700', color: COLORS.accent, marginTop: 4 },
   resultsTime: { fontSize: 12, color: COLORS.textMuted, marginTop: 6 },
+  resultsBest: { fontSize: 12, fontWeight: '600', color: COLORS.textMuted, marginTop: SPACE.md },
+  resultsBestNew: { color: COLORS.gold, fontWeight: '800', letterSpacing: 0.6, textTransform: 'uppercase' },
 
   primaryBtn: {
     paddingVertical: 12, alignItems: 'center', borderRadius: RADIUS.full,

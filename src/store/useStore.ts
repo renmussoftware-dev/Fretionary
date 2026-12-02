@@ -36,11 +36,59 @@ export function todayKey(): string {
   return dateKey(new Date());
 }
 
-function yesterdayKey(): string {
+function daysAgoKey(n: number): string {
   const d = new Date();
-  d.setDate(d.getDate() - 1);
+  d.setDate(d.getDate() - n);
   return dateKey(d);
 }
+
+function yesterdayKey(): string {
+  return daysAgoKey(1);
+}
+
+// The streak as it stands right now. currentStreak is only rewritten when
+// the user practices, so after a missed day the stored number is stale: the
+// streak is alive only if the last practice was today or yesterday.
+export function liveStreak(s: { currentStreak: number; lastActivityDate: string | null }): number {
+  return s.lastActivityDate === todayKey() || s.lastActivityDate === yesterdayKey()
+    ? s.currentStreak
+    : 0;
+}
+
+export function practicedToday(s: { lastActivityDate: string | null }): boolean {
+  return s.lastActivityDate === todayKey();
+}
+
+export interface PracticeDay { key: string; label: string; active: boolean; isToday: boolean }
+
+const WEEKDAY_INITIALS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+
+// The last `count` days, oldest first, for the week strip on Progress. A day
+// is active if it is in the practice log, or falls inside the run of days
+// the current streak covers (which is all that's known about days before
+// the log existed).
+export function recentPracticeDays(
+  s: { activityDates: string[]; currentStreak: number; lastActivityDate: string | null },
+  count = 7,
+): PracticeDay[] {
+  const active = new Set(s.activityDates);
+  if (s.lastActivityDate) {
+    const [y, m, d] = s.lastActivityDate.split('-').map(Number);
+    for (let i = 0; i < s.currentStreak && i < 60; i++) {
+      active.add(dateKey(new Date(y, m - 1, d - i)));
+    }
+  }
+  const days: PracticeDay[] = [];
+  for (let i = count - 1; i >= 0; i--) {
+    const date = new Date();
+    date.setDate(date.getDate() - i);
+    const key = dateKey(date);
+    days.push({ key, label: WEEKDAY_INITIALS[date.getDay()], active: active.has(key), isToday: i === 0 });
+  }
+  return days;
+}
+
+const ACTIVITY_LOG_MAX = 60;
 
 export type AppMode = 'scales' | 'chords' | 'caged' | 'custom';
 export type LabelMode = 'name' | 'degree' | 'interval' | 'none';
@@ -109,6 +157,23 @@ export interface ExerciseStat {
   totalSec: number;
   bestBpm: number | null;   // fastest tempo marked "felt clean"
   nextBpm: number;          // tempo the player opens at next time
+}
+
+// Per-drill record, keyed "mode:difficulty". Best is the most correct
+// answers, ties broken by the faster time (timed rounds can end early, so
+// a raw percentage would rank 1/1 above 15/20).
+export interface DrillStat {
+  plays: number;
+  bestCorrect: number;
+  bestTotal: number;
+  bestMs: number;
+  recent: number[];   // accuracy % of the last few rounds, oldest first
+}
+
+const DRILL_RECENT_MAX = 10;
+
+export function drillKey(mode: string, difficulty: string): string {
+  return `${mode}:${difficulty}`;
 }
 
 // How far the player nudges the tempo up after a clean run.
@@ -196,14 +261,28 @@ interface AppState {
   paywallPromptShownAt: number | null;
   markPaywallPromptShown: () => void;
 
-  // Streak state — counts consecutive days of app activity. lastActivityDate
+  // Streak state — counts consecutive days of practice. lastActivityDate
   // is a local-time YYYY-MM-DD string so we compare days, not timestamps
-  // (a 7am open followed by an 11pm open on the same day is still one day).
-  // Driven by recordActivity(), called from app/_layout.tsx on app launch.
+  // (a 7am session followed by an 11pm one on the same day is still one day).
+  // Driven by recordActivity(), which the practice recorders below call:
+  // playing a scale, chord or progression, or finishing a drill or exercise.
+  // Opening the app is not practice. Read the streak through liveStreak().
   lastActivityDate: string | null;
   currentStreak: number;
   longestStreak: number;
+  // Days practiced, as YYYY-MM-DD keys, newest last, capped.
+  activityDates: string[];
   recordActivity: () => void;
+
+  // Tap-to-answer drill records.
+  drillStats: Record<string, DrillStat>;
+  recordDrillResult: (key: string, result: { correct: number; total: number; elapsedMs: number }) => void;
+
+  // Daily practice reminder (a local notification). Persisted.
+  reminderEnabled: boolean;
+  reminderHour: number;   // 0-23, local time
+  setReminderEnabled: (on: boolean) => void;
+  setReminderHour: (hour: number) => void;
 
   // Practice progress — arrays of scale/chord/progression keys the user has
   // actively engaged with (played the audio for, not just viewed). Powers
@@ -329,6 +408,10 @@ export const useStore = create<AppState>()(
       lastActivityDate: null,
       currentStreak: 0,
       longestStreak: 0,
+      activityDates: [],
+      drillStats: {},
+      reminderEnabled: true,
+      reminderHour: 18,
       scalesExplored: [],
       chordsLearned: [],
       progressionsPlayed: [],
@@ -369,22 +452,46 @@ export const useStore = create<AppState>()(
           lastActivityDate: today,
           currentStreak: newStreak,
           longestStreak: newLongest,
+          activityDates: [...state.activityDates.filter(d => d !== today), today].slice(-ACTIVITY_LOG_MAX),
         });
       },
+
+      recordDrillResult: (key, { correct, total, elapsedMs }) => {
+        const prev = get().drillStats[key];
+        const better = !prev
+          || correct > prev.bestCorrect
+          || (correct === prev.bestCorrect && elapsedMs < prev.bestMs);
+        const accuracy = total > 0 ? Math.round((correct / total) * 100) : 0;
+        const stat: DrillStat = {
+          plays: (prev?.plays ?? 0) + 1,
+          bestCorrect: better ? correct : prev.bestCorrect,
+          bestTotal: better ? total : prev.bestTotal,
+          bestMs: better ? elapsedMs : prev.bestMs,
+          recent: [...(prev?.recent ?? []), accuracy].slice(-DRILL_RECENT_MAX),
+        };
+        set({ drillStats: { ...get().drillStats, [key]: stat } });
+        get().recordActivity();
+      },
+
+      setReminderEnabled: (reminderEnabled) => set({ reminderEnabled }),
+      setReminderHour: (reminderHour) => set({ reminderHour }),
 
       // Idempotent — arrays act as Sets, adding a duplicate is a no-op so
       // callers can safely fire on every play without dedupe.
       recordScaleExplored: (scaleKey) => {
+        get().recordActivity();
         const list = get().scalesExplored;
         if (list.includes(scaleKey)) return;
         set({ scalesExplored: [...list, scaleKey] });
       },
       recordChordLearned: (chordKey) => {
+        get().recordActivity();
         const list = get().chordsLearned;
         if (list.includes(chordKey)) return;
         set({ chordsLearned: [...list, chordKey] });
       },
       recordProgressionPlayed: (name) => {
+        get().recordActivity();
         const list = get().progressionsPlayed;
         if (list.includes(name)) return;
         set({ progressionsPlayed: [...list, name] });
@@ -407,7 +514,6 @@ export const useStore = create<AppState>()(
             ? { date: today, done: [...doneToday, id] }
             : { date: today, done: doneToday },
         });
-        // Practicing counts as showing up today, same as opening the app.
         get().recordActivity();
       },
 
@@ -562,6 +668,10 @@ export const useStore = create<AppState>()(
         lastActivityDate: s.lastActivityDate,
         currentStreak: s.currentStreak,
         longestStreak: s.longestStreak,
+        activityDates: s.activityDates,
+        drillStats: s.drillStats,
+        reminderEnabled: s.reminderEnabled,
+        reminderHour: s.reminderHour,
         scalePlaybackSpeed: s.scalePlaybackSpeed,
         labelSize: s.labelSize,
         fretRange: s.fretRange,

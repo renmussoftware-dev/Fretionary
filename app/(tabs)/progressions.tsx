@@ -323,6 +323,8 @@ export default function ProgressionsScreen() {
     // — custom sequences and one-off diatonic doodles aren't fixed items to
     // check off. Named ones are the 22 in the library.
     if (isNamedProg) recordProgressionPlayed(selectedProg.name);
+    // Any playback is practice for the streak, named or not.
+    else useStore.getState().recordActivity();
     playProgression(
       fretsList,
       bpm,

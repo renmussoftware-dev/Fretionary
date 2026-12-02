@@ -3,12 +3,10 @@
  * server, no remote push entitlements). Just scheduled local notifications
  * that fire on the device.
  *
- * Currently powers the streak-protection reminder: each time the app
- * launches, we cancel any pending reminder and schedule a new one for
- * the next day at REMINDER_HOUR (local time). If the user opens the app
- * before then, we cancel + reschedule with the latest streak count. If
- * they don't, the notification fires and nudges them not to break their
- * streak.
+ * Powers the daily practice reminder: whenever the streak, today's
+ * practice or the reminder settings change, we cancel the pending reminder
+ * and schedule a new one for the next slot at the user's chosen hour. The
+ * user can turn it off or move it on the Progress screen.
  *
  * Permission flow: requestPushPermission() is the manual ask. It returns
  * true if the user granted (or had previously granted). We gate the ask
@@ -22,7 +20,6 @@ import { getDailyPick } from './dailyPick';
 
 const STREAK_REMINDER_ID = 'fretionary-streak-protection';
 const PUSH_ASKED_KEY = 'fretionary_push_asked_v1';
-const REMINDER_HOUR = 18; // 6pm local time
 
 // Configure foreground notification display once at module load so a streak
 // reminder that lands while the app is foregrounded is still visible.
@@ -78,47 +75,81 @@ export async function maybeRequestPushPermission(): Promise<boolean> {
   }
 }
 
+export type ReminderPermission = 'granted' | 'denied' | 'undetermined';
+
+/** Where notification permission stands, without prompting. */
+export async function getReminderPermission(): Promise<ReminderPermission> {
+  try {
+    const { status } = await Notifications.getPermissionsAsync();
+    return status === 'granted' ? 'granted' : status === 'denied' ? 'denied' : 'undetermined';
+  } catch {
+    return 'undetermined';
+  }
+}
+
 /**
- * Compute the next reminder slot: tomorrow at REMINDER_HOUR local time.
- * We always look at *tomorrow* because recordActivity has already credited
- * today by the time this is called — there's nothing to remind about today.
+ * The ask behind the reminder switch on the Progress screen: the user has
+ * just turned reminders on, so prompt if the OS will still let us. Once
+ * denied, only the system settings can change it.
  */
-function nextReminderDate(): Date {
+export async function requestReminderPermission(): Promise<ReminderPermission> {
+  try {
+    const current = await getReminderPermission();
+    if (current !== 'undetermined') return current;
+    const { status } = await Notifications.requestPermissionsAsync({
+      ios: { allowAlert: true, allowSound: false, allowBadge: false },
+    });
+    await AsyncStorage.setItem(PUSH_ASKED_KEY, '1');
+    return status === 'granted' ? 'granted' : 'denied';
+  } catch {
+    return 'undetermined';
+  }
+}
+
+export interface ReminderState {
+  enabled: boolean;
+  hour: number;             // 0-23, local time
+  streak: number;           // live streak
+  practicedToday: boolean;
+}
+
+/**
+ * The next reminder slot. If the user hasn't practiced yet today and the
+ * reminder hour is still ahead, that's today — the reminder is there to
+ * save today's practice. Otherwise it's tomorrow.
+ */
+function nextReminderDate(hour: number, practicedToday: boolean): Date {
   const d = new Date();
-  d.setDate(d.getDate() + 1);
-  d.setHours(REMINDER_HOUR, 0, 0, 0);
+  d.setHours(hour, 0, 0, 0);
+  if (practicedToday || d.getTime() <= Date.now()) d.setDate(d.getDate() + 1);
   return d;
 }
 
 /**
- * Cancel any pending reminder and schedule a fresh one for tomorrow at 6pm.
- * If the user has no streak yet (currentStreak < 1) we don't schedule —
- * there's nothing to protect, and a "start a streak!" cold-prompt would
- * feel pushy. Notifications also need permission; we silently no-op if
- * the user denied or hasn't been asked.
+ * Cancel any pending reminder and schedule a fresh one for the next slot.
+ * Called whenever the streak, today's practice or the reminder settings
+ * change, so the pending notification always reflects the latest state.
+ * Does nothing beyond the cancel when reminders are off or permission
+ * isn't granted.
  */
-export async function scheduleStreakReminder(currentStreak: number): Promise<void> {
+export async function scheduleStreakReminder(state: ReminderState): Promise<void> {
   try {
-    // Always cancel a stale reminder first so we don't double-schedule when
-    // the user opens the app multiple times in a day.
     await Notifications.cancelScheduledNotificationAsync(STREAK_REMINDER_ID).catch(() => {});
 
-    if (currentStreak < 1) return;
+    if (!state.enabled) return;
     if (!(await currentPermissionGranted())) return;
 
-    // Compute tomorrow's daily pick so the notification body lands on a
-    // specific piece of content — much higher tap-through than a generic
-    // "open the app" reminder. By the time the notification fires (6pm
-    // tomorrow), the daily pick will have rolled over to the next day's.
-    const reminderDate = nextReminderDate();
+    // Name that day's pick in the notification — a specific piece of content
+    // gets tapped far more than a generic "open the app" reminder.
+    const reminderDate = nextReminderDate(state.hour, state.practicedToday);
     const pick = getDailyPick(reminderDate);
 
-    const title = currentStreak === 1
-      ? `Today's ${pick.type}: ${pick.fullName}`
-      : `Don't break your ${currentStreak}-day streak`;
-    const body = currentStreak === 1
-      ? `Tap to see ${pick.fullName} on the neck — and start your practice habit.`
-      : `Today's ${pick.type}: ${pick.fullName}. Tap to practice and keep your ${currentStreak}-day streak alive.`;
+    const title = state.streak >= 2
+      ? `Keep your ${state.streak}-day streak going`
+      : `Today's ${pick.type}: ${pick.fullName}`;
+    const body = state.streak >= 2
+      ? `Today's ${pick.type} is ${pick.fullName}. A few minutes of practice keeps the streak alive.`
+      : `See ${pick.fullName} on the neck and get a few minutes of practice in.`;
 
     await Notifications.scheduleNotificationAsync({
       identifier: STREAK_REMINDER_ID,

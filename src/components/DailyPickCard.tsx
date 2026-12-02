@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import Icon from './Icon';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { COLORS, FONT_FAMILY, RADIUS, SPACE, makeStyles } from '../constants/theme';
-import { useStore } from '../store/useStore';
+import { useStore, liveStreak } from '../store/useStore';
 import { getDailyPick } from '../utils/dailyPick';
 import { useProGate } from '../hooks/useProGate';
 import { isChordFree, isScaleFree } from '../constants/subscription';
@@ -31,7 +31,7 @@ export default function DailyPickCard() {
   const setScaleKey = useStore(s => s.setScaleKey);
   const setChordKey = useStore(s => s.setChordKey);
   const setMode = useStore(s => s.setMode);
-  const currentStreak = useStore(s => s.currentStreak);
+  const currentStreak = useStore(liveStreak);
   const { isPro, requirePro } = useProGate();
 
   const locked = !isPro && (

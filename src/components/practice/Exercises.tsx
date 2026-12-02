@@ -5,7 +5,7 @@ import { router } from 'expo-router';
 import { COLORS, FONT_FAMILY, RADIUS, SPACE, makeStyles } from '../../constants/theme';
 import { isExerciseFree } from '../../constants/subscription';
 import { useProGate } from '../../hooks/useProGate';
-import { useStore, todayKey } from '../../store/useStore';
+import { useStore, todayKey, liveStreak } from '../../store/useStore';
 import { chordRootName } from '../../utils/theory';
 import ExercisePlayer, { type ExerciseResult } from './ExercisePlayer';
 import {
@@ -34,7 +34,7 @@ export default function Exercises({ tabs, onScrollTop }: Props) {
   const styles = useStyles();
   const { isPro, requirePro } = useProGate();
   const appRoot = useStore(s => s.root);
-  const currentStreak = useStore(s => s.currentStreak);
+  const currentStreak = useStore(liveStreak);
   const stats = useStore(s => s.exerciseStats);
   const sessionState = useStore(s => s.exerciseSession);
   const recordExerciseDone = useStore(s => s.recordExerciseDone);

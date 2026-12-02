@@ -130,6 +130,14 @@ const CONTENT: Record<HelpTab, Content> = {
           'Advanced: full neck, all 12 pitches, 60-second timer.',
         ],
       },
+      {
+        title: 'Progress',
+        bullets: [
+          'Your streak counts days you practiced: playing a scale, chord or progression, or finishing a drill or exercise.',
+          'Drill bests are saved per drill and difficulty.',
+          'Set the daily reminder, or turn it off, at the bottom of the Progress tab.',
+        ],
+      },
     ],
   },
 };
