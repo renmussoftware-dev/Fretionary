@@ -148,24 +148,45 @@ export default function Fretboard({ onNotePress }: Props) {
     : Math.floor((availableW - (showNut ? NUT_W : 0)) / cellCount);
 
   const SVG_W = LEFT_PAD + (showNut ? NUT_W : 0) + cellCount * FRET_W + 18;
+
+  // Left-handed: the neck is drawn mirrored, nut on the right. Every x goes
+  // through mx() rather than flipping the SVG, so the labels stay readable.
+  const leftHanded = useStore(s => s.leftHanded);
+  const mx = (x: number) => (leftHanded ? SVG_W - x : x);
+  // When the neck is wider than the screen, a mirrored one has to open
+  // scrolled to its right-hand end, where the nut is.
+  const scrollRef = useRef<ScrollView>(null);
+  useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      if (leftHanded) scrollRef.current?.scrollToEnd({ animated: false });
+      else scrollRef.current?.scrollTo({ x: 0, animated: false });
+    });
+    return () => cancelAnimationFrame(id);
+  }, [leftHanded, SVG_W]);
   const SVG_H = TOP_PAD + (STR_COUNT - 1) * STR_H + 40;
 
   function fretX(f: number) {
     // Open string (fret 0) sits at the nut. Only meaningful when the window
     // includes the open position.
-    if (showNut && f === 0) return LEFT_PAD + NUT_W / 2;
+    if (showNut && f === 0) return mx(LEFT_PAD + NUT_W / 2);
     // Offset within the rendered cell grid. cellIdx 0 = leftmost fretted
     // cell. For windowed ranges (winStart > 0) the leftmost cell holds the
     // winStart fret itself.
     const cellIdx = f - (showNut ? 1 : winStart);
-    return LEFT_PAD + (showNut ? NUT_W : 0) + cellIdx * FRET_W + FRET_W / 2;
+    return mx(LEFT_PAD + (showNut ? NUT_W : 0) + cellIdx * FRET_W + FRET_W / 2);
   }
   // X-coordinate of the metal fret line at the END (high-fret side) of the
   // cell holding fret f. Used for drawing fret bars and the bounding box of
   // position/CAGED highlight rectangles.
   function fretLineX(f: number) {
     const offsetFromLeftmostCell = f - (showNut ? 1 : winStart) + 1;
-    return LEFT_PAD + (showNut ? NUT_W : 0) + offsetFromLeftmostCell * FRET_W;
+    return mx(LEFT_PAD + (showNut ? NUT_W : 0) + offsetFromLeftmostCell * FRET_W);
+  }
+  // X-coordinate of the nut-side edge of the cell holding fret f; the open
+  // "cell" starts at the outer edge of the nut.
+  function cellStartX(f: number) {
+    if (f === 0 && showNut) return mx(LEFT_PAD);
+    return fretX(f) + (leftHanded ? FRET_W / 2 : -FRET_W / 2);
   }
   function strY(s: number) { return TOP_PAD + s * STR_H; }
 
@@ -350,7 +371,8 @@ export default function Fretboard({ onNotePress }: Props) {
   const ringColor    = COLORS.fb.ring;
 
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false}
+    <ScrollView ref={scrollRef} horizontal showsHorizontalScrollIndicator={false}
+      onContentSizeChange={() => { if (leftHanded) scrollRef.current?.scrollToEnd({ animated: false }); }}
       style={styles.scroll} contentContainerStyle={styles.scrollContent}>
       <Svg width={SVG_W} height={SVG_H} viewBox={`0 0 ${SVG_W} ${SVG_H}`}>
         <Defs>
@@ -407,10 +429,10 @@ export default function Fretboard({ onNotePress }: Props) {
                   const a = Math.max(lo, winStart);
                   const b = Math.min(hi, winEnd);
                   if (a > b) return null;
-                  const x1 = a === 0 && showNut ? LEFT_PAD : fretX(a) - FRET_W / 2;
+                  const x1 = cellStartX(a);
                   const x2 = fretLineX(b);
                   return (
-                    <Rect key={s} x={x1} y={strY(s) - STR_H / 2} width={x2 - x1} height={STR_H}
+                    <Rect key={s} x={Math.min(x1, x2)} y={strY(s) - STR_H / 2} width={Math.abs(x2 - x1)} height={STR_H}
                       rx={8} fill="url(#posHL)" />
                   );
                 })}
@@ -420,10 +442,10 @@ export default function Fretboard({ onNotePress }: Props) {
           const clampedStart = Math.max(pos.start, winStart);
           const clampedEnd = Math.min(pos.end, winEnd);
           if (clampedStart > clampedEnd) return null;
-          const x1 = clampedStart === 0 && showNut ? LEFT_PAD : fretX(clampedStart) - FRET_W / 2;
+          const x1 = cellStartX(clampedStart);
           const x2 = fretLineX(clampedEnd);
           return (
-            <Rect x={x1} y={strY(0) - 14} width={x2 - x1} height={(STR_COUNT - 1) * STR_H + 28}
+            <Rect x={Math.min(x1, x2)} y={strY(0) - 14} width={Math.abs(x2 - x1)} height={(STR_COUNT - 1) * STR_H + 28}
               rx={10} fill="url(#posHL)" />
           );
         })()}
@@ -435,12 +457,12 @@ export default function Fretboard({ onNotePress }: Props) {
           const clampedStart = Math.max(occ.start, winStart);
           const clampedEnd = Math.min(occ.end, winEnd);
           if (clampedStart > clampedEnd) return null;
-          const x1 = clampedStart === 0 && showNut ? LEFT_PAD : fretX(clampedStart) - FRET_W / 2;
+          const x1 = cellStartX(clampedStart);
           const x2 = fretLineX(clampedEnd);
           const caretInWindow = occ.caretFret >= winStart && occ.caretFret <= winEnd;
           return (
             <G key={occ.caretFret}>
-              <Rect x={x1} y={strY(0) - 14} width={x2 - x1} height={(STR_COUNT - 1) * STR_H + 28}
+              <Rect x={Math.min(x1, x2)} y={strY(0) - 14} width={Math.abs(x2 - x1)} height={(STR_COUNT - 1) * STR_H + 28}
                 rx={10} fill={col.light} />
               {caretInWindow && (
                 <Line
@@ -472,12 +494,12 @@ export default function Fretboard({ onNotePress }: Props) {
         {Array.from({ length: STR_COUNT }, (_, s) => (
           <G key={s}>
             <Line
-              x1={LEFT_PAD} y1={strY(s)}
-              x2={LEFT_PAD + (showNut ? NUT_W : 0) + cellCount * FRET_W} y2={strY(s)}
+              x1={mx(LEFT_PAD)} y1={strY(s)}
+              x2={mx(LEFT_PAD + (showNut ? NUT_W : 0) + cellCount * FRET_W)} y2={strY(s)}
               stroke={stringColor} strokeWidth={0.7 + (s / STR_COUNT) * 1.4}
             />
             <SvgText
-              x={LEFT_PAD - 10} y={strY(s) + 4}
+              x={mx(LEFT_PAD - 10)} y={strY(s) + 4}
               textAnchor="middle" fontSize={11} fill={COLORS.fb.label}
               fontFamily={FONT_FAMILY.mono} fontWeight="600"
             >
@@ -489,7 +511,7 @@ export default function Fretboard({ onNotePress }: Props) {
         {/* Nut — only when the open position is part of the window. */}
         {showNut && (
           <Rect
-            x={LEFT_PAD} y={strY(0) - 12}
+            x={leftHanded ? mx(LEFT_PAD) - NUT_W : LEFT_PAD} y={strY(0) - 12}
             width={NUT_W} height={(STR_COUNT - 1) * STR_H + 24}
             rx={2} fill={nutColor} opacity={0.85}
           />

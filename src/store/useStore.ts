@@ -346,6 +346,10 @@ interface AppState {
   // Persisted: true once the user has tapped a note on the neck, which
   // retires the "tap any note to hear it" hint for good.
   tapHintSeen: boolean;
+  // Left-handed player: every neck diagram is mirrored (nut on the right,
+  // chord boxes with the low E on the right). Persisted.
+  leftHanded: boolean;
+  setLeftHanded: (on: boolean) => void;
   markTapHintSeen: () => void;
 
   setRoot: (r: number) => void;
@@ -425,6 +429,8 @@ export const useStore = create<AppState>()(
       pendingNav: null,
       landingTab: null,
       tapHintSeen: false,
+      leftHanded: false,
+      setLeftHanded: (leftHanded) => set({ leftHanded }),
 
       setPendingNav: (pendingNav) => set({ pendingNav }),
       setLandingTab: (landingTab) => set({ landingTab }),
@@ -685,6 +691,7 @@ export const useStore = create<AppState>()(
         exerciseSession: s.exerciseSession,
         savedMaps: s.savedMaps,
         tapHintSeen: s.tapHintSeen,
+        leftHanded: s.leftHanded,
       }),
     },
   ),

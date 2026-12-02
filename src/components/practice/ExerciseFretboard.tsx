@@ -3,6 +3,7 @@ import { ScrollView, View, StyleSheet, useWindowDimensions } from 'react-native'
 import Svg, { Line, Rect, Circle, Text as SvgText, G } from 'react-native-svg';
 import { COLORS, FONT_FAMILY, SPACE, makeStyles } from '../../constants/theme';
 import { STRING_NAMES } from '../../constants/music';
+import { useStore } from '../../store/useStore';
 import type { ExercisePattern, StepBucket } from './exercisePatterns';
 import { COLORS as MUSIC_COLORS } from '../../constants/music';
 
@@ -72,8 +73,11 @@ export default function ExerciseFretboard({ pattern, stepIdx }: Props) {
   const dotR = Math.min(12, fretW / 2 - 1.5);
   const fontSize = dotR >= 11 ? 10 : 9;
 
+  // Left-handed: mirrored, nut on the right.
+  const leftHanded = useStore(s => s.leftHanded);
+  const mx = (x: number) => (leftHanded ? width - x : x);
   const fretX = (f: number) =>
-    f === 0 ? LEFT_PAD + OPEN_W / 2 : boardX + (f - first + 0.5) * fretW;
+    mx(f === 0 ? LEFT_PAD + OPEN_W / 2 : boardX + (f - first + 0.5) * fretW);
   const strY = (s: number) => TOP_PAD + s * STR_H;
 
   // One dot per position — sequences revisit the same notes many times.
@@ -98,7 +102,14 @@ export default function ExerciseFretboard({ pattern, stepIdx }: Props) {
     const center = (Math.min(...xs) + Math.max(...xs)) / 2;
     scrollRef.current?.scrollTo({ x: Math.max(0, center - availW / 2), animated: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- fretX derives from layout
-  }, [activeGroup, pattern, width, availW]);
+  }, [activeGroup, pattern, width, availW, leftHanded]);
+
+  // A mirrored neck wider than the screen rests at its nut end.
+  useEffect(() => {
+    if (!leftHanded || width <= availW) return;
+    const id = requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: false }));
+    return () => cancelAnimationFrame(id);
+  }, [leftHanded, pattern, width, availW]);
 
   if (pattern.steps.length === 0) return null;
 
@@ -129,15 +140,15 @@ export default function ExerciseFretboard({ pattern, stepIdx }: Props) {
           {Array.from({ length: STR_COUNT }, (_, s) => (
             <G key={s}>
               <SvgText
-                x={LEFT_PAD - 8} y={strY(s) + 3.5}
+                x={mx(LEFT_PAD - 8)} y={strY(s) + 3.5}
                 textAnchor="middle" fontSize={10}
                 fill={COLORS.fb.label} fontFamily={FONT_FAMILY.mono}
               >
                 {STRING_NAMES[s]}
               </SvgText>
               <Line
-                x1={LEFT_PAD} y1={strY(s)}
-                x2={boardX + count * fretW} y2={strY(s)}
+                x1={mx(LEFT_PAD)} y1={strY(s)}
+                x2={mx(boardX + count * fretW)} y2={strY(s)}
                 stroke={COLORS.fb.string}
                 strokeWidth={0.6 + (s / STR_COUNT) * 2}
               />
@@ -147,7 +158,7 @@ export default function ExerciseFretboard({ pattern, stepIdx }: Props) {
           {/* Nut */}
           {hasNut && (
             <Rect
-              x={boardX - NUT_W} y={strY(0) - 10}
+              x={leftHanded ? mx(boardX) : boardX - NUT_W} y={strY(0) - 10}
               width={NUT_W} height={(STR_COUNT - 1) * STR_H + 20}
               rx={2.5} fill={COLORS.fb.nut}
             />
@@ -157,8 +168,8 @@ export default function ExerciseFretboard({ pattern, stepIdx }: Props) {
           {Array.from({ length: count + (hasNut ? 0 : 1) }, (_, i) => i + (hasNut ? 1 : 0)).map(i => (
             <Line
               key={i}
-              x1={boardX + i * fretW} y1={strY(0) - 8}
-              x2={boardX + i * fretW} y2={strY(5) + 8}
+              x1={mx(boardX + i * fretW)} y1={strY(0) - 8}
+              x2={mx(boardX + i * fretW)} y2={strY(5) + 8}
               stroke={COLORS.fb.fret} strokeWidth={1}
             />
           ))}

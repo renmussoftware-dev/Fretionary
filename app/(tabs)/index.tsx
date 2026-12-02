@@ -48,6 +48,11 @@ const LABEL_OPTIONS = [
   { label: 'None', value: 'none' },
 ];
 
+const HAND_OPTIONS = [
+  { label: 'Right-handed', value: 'right' },
+  { label: 'Left-handed', value: 'left' },
+];
+
 const THEME_OPTIONS = [
   { label: 'Dark', value: 'dark' },
   { label: 'Light', value: 'light' },
@@ -168,7 +173,7 @@ export default function FretboardScreen() {
     activeCaged, setActiveCaged,
     cagedTonality, setCagedTonality, cagedLayer, setCagedLayer,
     toggleCustomNote, clearCustomNotes,
-    labelSize, setLabelSize, fretRange, setFretRange,
+    labelSize, setLabelSize, fretRange, setFretRange, leftHanded, setLeftHanded,
   } = useStore();
   // Pill picks + individually tapped neck positions, as pitch classes.
   const customNotes = useIdentifyNotes();
@@ -735,6 +740,10 @@ export default function FretboardScreen() {
         <View style={styles.section}>
           <PillSelector label="Appearance" options={THEME_OPTIONS} value={themeName}
             onChange={v => v && setThemeName(v as ThemeName)} allowDeselect={false} />
+        </View>
+        <View style={styles.section}>
+          <PillSelector label="Playing hand" options={HAND_OPTIONS} value={leftHanded ? 'left' : 'right'}
+            onChange={v => v && setLeftHanded(v === 'left')} allowDeselect={false} />
         </View>
         <View style={styles.section}>
           <PillSelector label="Label size" options={LABEL_SIZE_OPTIONS} value={labelSize}

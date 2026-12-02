@@ -28,20 +28,23 @@ function MiniFretboard({ dots, start, frets }: { dots: Dot[]; start: number; fre
   const W = L + frets * FW + 12;
   const H = T + (STRS - 1) * SH + 30;
   const first = start === 0 ? 1 : start;
-  const cellX = (f: number) => (f === 0 ? L - 14 : L + (f - first) * FW + FW / 2);
+  // Mirrored for left-handed players, like every other neck in the app.
+  const leftHanded = useStore(s => s.leftHanded);
+  const mx = (x: number) => (leftHanded ? W - x : x);
+  const cellX = (f: number) => mx(f === 0 ? L - 14 : L + (f - first) * FW + FW / 2);
   const sy = (s: number) => T + s * SH;
   return (
     <Svg width={W} height={H} viewBox={`0 0 ${W} ${H}`}>
       {Array.from({ length: frets + 1 }).map((_, i) => (
-        <Line key={i} x1={L + i * FW} y1={T - 6} x2={L + i * FW} y2={sy(STRS - 1) + 6}
+        <Line key={i} x1={mx(L + i * FW)} y1={T - 6} x2={mx(L + i * FW)} y2={sy(STRS - 1) + 6}
           stroke="#3A3A46" strokeWidth={i === 0 && start === 0 ? 4 : 1} />
       ))}
       {Array.from({ length: STRS }).map((_, s) => (
-        <Line key={s} x1={L} y1={sy(s)} x2={L + frets * FW} y2={sy(s)}
+        <Line key={s} x1={mx(L)} y1={sy(s)} x2={mx(L + frets * FW)} y2={sy(s)}
           stroke="#4A4A58" strokeWidth={0.8 + s * 0.2} />
       ))}
       {Array.from({ length: frets }).map((_, i) => (
-        <SvgText key={i} x={L + i * FW + FW / 2} y={H - 4} textAnchor="middle"
+        <SvgText key={i} x={mx(L + i * FW + FW / 2)} y={H - 4} textAnchor="middle"
           fontSize={9} fill="#7a7870" fontFamily={FONT_FAMILY.mono}>{first + i}</SvgText>
       ))}
       {dots.map((d, i) => (
@@ -166,6 +169,8 @@ export default function Onboarding({ onDone }: Props) {
   const setScaleKey = useStore(s => s.setScaleKey);
   const setChordKey = useStore(s => s.setChordKey);
   const setLandingTab = useStore(s => s.setLandingTab);
+  const leftHanded = useStore(s => s.leftHanded);
+  const setLeftHanded = useStore(s => s.setLeftHanded);
 
   const goal = GOALS.find(g => g.key === goalKey) ?? null;
 
@@ -256,6 +261,28 @@ export default function Onboarding({ onDone }: Props) {
                 );
               })}
             </View>
+            <Text style={styles.handLabel}>Which hand do you fret with?</Text>
+            <View style={styles.handRow} accessibilityRole="radiogroup">
+              {([
+                { left: false, title: 'Right-handed', sub: 'Fret with your left hand' },
+                { left: true,  title: 'Left-handed',  sub: 'Fret with your right hand' },
+              ]).map(h => {
+                const selected = leftHanded === h.left;
+                return (
+                  <TouchableOpacity
+                    key={h.title}
+                    onPress={() => { tapSelect(); setLeftHanded(h.left); }}
+                    activeOpacity={0.8}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected }}
+                    style={[styles.handOption, selected && styles.optionSelected]}
+                  >
+                    <Text style={styles.handTitle}>{h.title}</Text>
+                    <Text style={styles.handSub}>{h.sub}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
           </View>
         )}
 
@@ -326,6 +353,12 @@ const useStyles = makeStyles(COLORS => ({
   radio:            { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: COLORS.borderLight, alignItems: 'center', justifyContent: 'center' },
   radioSelected:    { borderColor: COLORS.accent },
   radioDot:         { width: 10, height: 10, borderRadius: 5, backgroundColor: COLORS.accent },
+
+  handLabel:        { fontSize: 13, fontWeight: '600', color: COLORS.textMuted, marginTop: SPACE.xl, marginBottom: SPACE.sm },
+  handRow:          { flexDirection: 'row', gap: SPACE.sm, width: '100%' },
+  handOption:       { flex: 1, paddingVertical: 10, paddingHorizontal: SPACE.md, borderRadius: RADIUS.lg, borderWidth: 2, borderColor: COLORS.border, backgroundColor: COLORS.surface },
+  handTitle:        { fontSize: 14, fontWeight: '600', color: COLORS.text },
+  handSub:          { fontSize: 11, color: COLORS.textMuted, marginTop: 2 },
 
   alsoLabel:        { fontSize: 10, fontWeight: '600', color: COLORS.textFaint, letterSpacing: 1.2, textTransform: 'uppercase', fontFamily: FONT_FAMILY.mono, marginTop: SPACE.xl, marginBottom: SPACE.sm },
   alsoRow:          { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 6 },

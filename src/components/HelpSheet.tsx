@@ -47,6 +47,7 @@ const CONTENT: Record<HelpTab, Content> = {
       {
         title: 'Tune the display',
         bullets: [
+          '"Playing hand" mirrors every neck and chord box for left-handed players. It does not change the Maps diagrams you draw yourself.',
           '"Label size" controls how big the note letters inside the dots are.',
           '"Fret range" zooms into just part of the neck (0–5, 5–12, etc.) — great for focusing on one position.',
           'Tap the heart icon to save what you’re looking at; access saved items via the same icon.',

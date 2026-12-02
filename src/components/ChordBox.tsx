@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView, useWindowDimensions } from 'react-native';
 import Svg, { Circle, Line, Text as SvgText, G, Rect } from 'react-native-svg';
 import { COLORS, RADIUS, SPACE, makeStyles } from '../constants/theme';
+import { useStore } from '../store/useStore';
 import { NOTES, CHORDS, OPEN_STRINGS, intervalColor, COLORS as MUSIC_COLORS } from '../constants/music';
 import {
   getChordVoicings, spellNoteAt, symbolToDegreeIdx, chordRootLetter,
@@ -74,7 +75,9 @@ export default function ChordBox({ root, chordKey, compact = false, lockToLabel 
   const svgW = pl + (STRINGS - 1) * sg + (compact ? 16 : PAD_R);
   const svgH = pt + FRETS_SHOWN * fh + (compact ? 12 : 16);
 
-  function sx(s: number) { return pl + s * sg; }
+  // Left-handed boxes are mirrored: low E on the right.
+  const leftHanded = useStore(s => s.leftHanded);
+  function sx(s: number) { return pl + (leftHanded ? STRINGS - 1 - s : s) * sg; }
   function fy(f: number) { return pt + f * fh; }
 
   const ch = CHORDS[chordKey];

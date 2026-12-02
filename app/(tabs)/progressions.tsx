@@ -56,7 +56,18 @@ function ProgFretboard({ chordRoot, chordKey, rootLetter, animVal }: {
   const FBDR = isTablet ? 14 : 11;
   const FBW = FBL + FBNW + FBFRETS * FBFW + 12;
   const FBH = FBT + (FBSTR - 1) * FBSH + 28;
-  function fbX(f: number) { return f === 0 ? FBL + FBNW / 2 : FBL + FBNW + f * FBFW - FBFW / 2; }
+  // Left-handed: mirrored, nut on the right, resting scrolled to that end.
+  const leftHanded = useStore(s => s.leftHanded);
+  const mx = (x: number) => (leftHanded ? FBW - x : x);
+  const fbScrollRef = useRef<ScrollView>(null);
+  useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      if (leftHanded) fbScrollRef.current?.scrollToEnd({ animated: false });
+      else fbScrollRef.current?.scrollTo({ x: 0, animated: false });
+    });
+    return () => cancelAnimationFrame(id);
+  }, [leftHanded, FBW]);
+  function fbX(f: number) { return mx(f === 0 ? FBL + FBNW / 2 : FBL + FBNW + f * FBFW - FBFW / 2); }
   function fbY(s: number) { return FBT + s * FBSH; }
 
   const ch = CHORDS[chordKey];
@@ -64,10 +75,11 @@ function ProgFretboard({ chordRoot, chordKey, rootLetter, animVal }: {
   const chordSet = new Set(chordNotes);
   return (
     <Animated.View style={{ opacity: animVal }}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }}>
+      <ScrollView ref={fbScrollRef} horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }}
+        onContentSizeChange={() => { if (leftHanded) fbScrollRef.current?.scrollToEnd({ animated: false }); }}>
         <Svg width={FBW} height={FBH} viewBox={`0 0 ${FBW} ${FBH}`}>
           {INLAYS.map(f => {
-            const x = FBL + FBNW + f * FBFW - FBFW / 2;
+            const x = fbX(f);
             return f === 12
               ? <G key={f}>
                   <Circle cx={x} cy={fbY(1.5)} r={3} fill={COLORS.fb.inlay} />
@@ -76,20 +88,20 @@ function ProgFretboard({ chordRoot, chordKey, rootLetter, animVal }: {
               : <Circle key={f} cx={x} cy={fbY(2.5)} r={3} fill={COLORS.fb.inlay} />;
           })}
           {Array.from({ length: FBSTR }, (_, s) => (
-            <Line key={s} x1={FBL} y1={fbY(s)} x2={FBL + FBNW + FBFRETS * FBFW} y2={fbY(s)}
+            <Line key={s} x1={mx(FBL)} y1={fbY(s)} x2={mx(FBL + FBNW + FBFRETS * FBFW)} y2={fbY(s)}
               stroke={COLORS.fb.string} strokeWidth={0.5 + (s / FBSTR) * 2} />
           ))}
-          <Rect x={FBL} y={fbY(0) - 8} width={FBNW} height={(FBSTR - 1) * FBSH + 16} rx={2} fill={COLORS.fb.nut} />
+          <Rect x={leftHanded ? mx(FBL) - FBNW : FBL} y={fbY(0) - 8} width={FBNW} height={(FBSTR - 1) * FBSH + 16} rx={2} fill={COLORS.fb.nut} />
           {Array.from({ length: FBFRETS }, (_, i) => i + 1).map(f => (
-            <Line key={f} x1={FBL + FBNW + f * FBFW} y1={fbY(0) - 6}
-              x2={FBL + FBNW + f * FBFW} y2={fbY(5) + 6} stroke={COLORS.fb.fret} strokeWidth={1} />
+            <Line key={f} x1={mx(FBL + FBNW + f * FBFW)} y1={fbY(0) - 6}
+              x2={mx(FBL + FBNW + f * FBFW)} y2={fbY(5) + 6} stroke={COLORS.fb.fret} strokeWidth={1} />
           ))}
           {[1, 3, 5, 7, 9, 12].map(f => (
-            <SvgText key={f} x={FBL + FBNW + f * FBFW - FBFW / 2} y={FBH - 4}
+            <SvgText key={f} x={fbX(f)} y={FBH - 4}
               textAnchor="middle" fontSize={8} fill={COLORS.fb.label}>{f}</SvgText>
           ))}
           {['e', 'B', 'G', 'D', 'A', 'E'].map((n, s) => (
-            <SvgText key={s} x={FBL - 6} y={fbY(s) + 4} textAnchor="middle" fontSize={9} fill={COLORS.fb.label}>{n}</SvgText>
+            <SvgText key={s} x={mx(FBL - 6)} y={fbY(s) + 4} textAnchor="middle" fontSize={9} fill={COLORS.fb.label}>{n}</SvgText>
           ))}
           {Array.from({ length: FBSTR }, (_, s) =>
             Array.from({ length: FBFRETS + 1 }, (_, f) => {

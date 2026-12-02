@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { View, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
 import Svg, { Line, Rect, Circle, Text as SvgText, G } from 'react-native-svg';
 import { COLORS, makeStyles } from '../../constants/theme';
 import { OPEN_STRINGS, NOTES } from '../../constants/music';
+import { useStore } from '../../store/useStore';
 
 const STR_COUNT = 6;
 
@@ -50,9 +51,20 @@ export default function PracticeFretboard({
   const SVG_H = TOP_PAD + (STR_COUNT - 1) * STR_H + 30;
   const INLAY_FRETS = [3, 5, 7, 9, 12, 15].filter(f => f <= maxFret);
 
+  // Left-handed: mirrored, nut on the right, and the scroll view rests there.
+  const leftHanded = useStore(s => s.leftHanded);
+  const mx = (x: number) => (leftHanded ? SVG_W - x : x);
+  const scrollRef = useRef<ScrollView>(null);
+  useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      if (leftHanded) scrollRef.current?.scrollToEnd({ animated: false });
+      else scrollRef.current?.scrollTo({ x: 0, animated: false });
+    });
+    return () => cancelAnimationFrame(id);
+  }, [leftHanded, SVG_W]);
   function fretX(f: number) {
-    if (f === 0) return LEFT_PAD + NUT_W / 2;
-    return LEFT_PAD + NUT_W + f * FRET_W - FRET_W / 2;
+    if (f === 0) return mx(LEFT_PAD + NUT_W / 2);
+    return mx(LEFT_PAD + NUT_W + f * FRET_W - FRET_W / 2);
   }
   function strY(s: number) { return TOP_PAD + s * STR_H; }
   const highlightAt = (s: number, f: number) =>
@@ -60,8 +72,10 @@ export default function PracticeFretboard({
 
   return (
     <ScrollView
+      ref={scrollRef}
       horizontal
       showsHorizontalScrollIndicator={false}
+      onContentSizeChange={() => { if (leftHanded) scrollRef.current?.scrollToEnd({ animated: false }); }}
       style={styles.scroll}
       contentContainerStyle={{ paddingBottom: 4 }}
     >
@@ -84,8 +98,8 @@ export default function PracticeFretboard({
           {Array.from({ length: STR_COUNT }, (_, s) => (
             <Line
               key={s}
-              x1={LEFT_PAD} y1={strY(s)}
-              x2={LEFT_PAD + NUT_W + maxFret * FRET_W} y2={strY(s)}
+              x1={mx(LEFT_PAD)} y1={strY(s)}
+              x2={mx(LEFT_PAD + NUT_W + maxFret * FRET_W)} y2={strY(s)}
               stroke={COLORS.fb.string}
               strokeWidth={0.6 + (s / STR_COUNT) * 2}
             />
@@ -93,7 +107,7 @@ export default function PracticeFretboard({
 
           {/* Nut */}
           <Rect
-            x={LEFT_PAD} y={strY(0) - 10}
+            x={leftHanded ? mx(LEFT_PAD) - NUT_W : LEFT_PAD} y={strY(0) - 10}
             width={NUT_W} height={(STR_COUNT - 1) * STR_H + 20}
             rx={3} fill={COLORS.fb.nut}
           />
@@ -102,8 +116,8 @@ export default function PracticeFretboard({
           {Array.from({ length: maxFret }, (_, i) => i + 1).map(f => (
             <Line
               key={f}
-              x1={LEFT_PAD + NUT_W + f * FRET_W} y1={strY(0) - 8}
-              x2={LEFT_PAD + NUT_W + f * FRET_W} y2={strY(5) + 8}
+              x1={mx(LEFT_PAD + NUT_W + f * FRET_W)} y1={strY(0) - 8}
+              x2={mx(LEFT_PAD + NUT_W + f * FRET_W)} y2={strY(5) + 8}
               stroke={COLORS.fb.fret} strokeWidth={1}
             />
           ))}
