@@ -677,6 +677,8 @@ export default function FretboardScreen() {
               // most shapes (the scale sits a fret behind the A/G/E/D grips).
               const occurrences = getCagedOccurrences(root, activeCaged as CagedLetter, cagedTonality, cagedLayer);
               const caret = occurrences[0]?.caretFret ?? 0;
+              const rootStringName = ['high E', 'B', 'G', 'D', 'A', 'low E'][shape.rootString];
+              const barre = occurrences[0]?.barre;
               const spans = occurrences.map(o => `${o.start}–${o.end}`);
               const spanText = spans.length > 1
                 ? `${spans.slice(0, -1).join(', ')} and ${spans[spans.length - 1]}`
@@ -693,8 +695,13 @@ export default function FretboardScreen() {
                     <View style={{ flex: 1 }}>
                       <Text style={styles.cagedShapeTitle}>{activeCaged}{cagedSuffix} shape</Text>
                       <Text style={styles.cagedShapeSub}>
-                        Root fret · {caret || 'open'} · Frets {spanText}
+                        Root on {rootStringName} string · {caret ? `fret ${caret}` : 'open'} · Frets {spanText}
                       </Text>
+                      {barre && (
+                        <Text style={styles.cagedShapeSub}>
+                          Index finger barres fret {barre.fret}
+                        </Text>
+                      )}
                     </View>
                   </View>
 

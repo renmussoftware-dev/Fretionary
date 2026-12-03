@@ -296,6 +296,10 @@ export interface CagedOccurrence {
   end: number;
   // Chord layer only: the grip's exact "s:f" cells.
   cells?: ReadonlySet<string>;
+  // Chord layer only: where the index finger barres, when the grip has two or
+  // more notes on its lowest fret (strings 0=high e). Absent when that fret is
+  // the nut, or the grip needs no barre (D shape).
+  barre?: { fret: number; fromString: number; toStr: number };
 }
 
 /**
@@ -323,8 +327,13 @@ export function getCagedOccurrences(
     ? [Math.min(...gripOffsets), Math.max(...gripOffsets)]
     : def.scaleWindow[tonality];
   const out: CagedOccurrence[] = [];
+  const barreStrings = grip.filter(([, off]) => off === lo).map(([s]) => s);
   for (let caret = getCagedCaretFret(root, shape); caret + hi <= CAGED_MAX_FRET; caret += 12) {
+    const barre = layer === 'chord' && barreStrings.length >= 2 && caret + lo > 0
+      ? { fret: caret + lo, fromString: Math.min(...barreStrings), toStr: Math.max(...barreStrings) }
+      : undefined;
     out.push({
+      barre,
       caretFret: caret,
       start: Math.max(0, caret + lo),
       end: caret + hi,

@@ -450,8 +450,9 @@ export default function Fretboard({ onNotePress }: Props) {
           );
         })()}
 
-        {/* CAGED highlight — same gradient treatment with a caret line.
-            Caret only renders when it falls inside the window. */}
+        {/* CAGED highlight. On the Chord layer a soft bar marks the index
+            finger's barre. (A dashed line used to mark the root fret here;
+            players read it as the barre and fretted one fret too high.) */}
         {mode === 'caged' && activeCaged && activeOccurrences.map(occ => {
           const col = CAGED_COLORS[activeCaged];
           const clampedStart = Math.max(occ.start, winStart);
@@ -459,18 +460,19 @@ export default function Fretboard({ onNotePress }: Props) {
           if (clampedStart > clampedEnd) return null;
           const x1 = cellStartX(clampedStart);
           const x2 = fretLineX(clampedEnd);
-          const caretInWindow = occ.caretFret >= winStart && occ.caretFret <= winEnd;
+          const barre = occ.barre && occ.barre.fret >= winStart && occ.barre.fret <= winEnd ? occ.barre : null;
           return (
             <G key={occ.caretFret}>
               <Rect x={Math.min(x1, x2)} y={strY(0) - 14} width={Math.abs(x2 - x1)} height={(STR_COUNT - 1) * STR_H + 28}
                 rx={10} fill={col.light} />
-              {caretInWindow && (
-                <Line
-                  x1={fretX(occ.caretFret)}
-                  y1={strY(0) - 16}
-                  x2={fretX(occ.caretFret)}
-                  y2={strY(5) + 16}
-                  stroke={col.fill} strokeWidth={1.5} strokeDasharray="5,4" strokeOpacity={0.6}
+              {barre && (
+                <Rect
+                  x={fretX(barre.fret) - DOT_R * 0.55}
+                  y={strY(barre.fromString) - DOT_R}
+                  width={DOT_R * 1.1}
+                  height={strY(barre.toStr) - strY(barre.fromString) + DOT_R * 2}
+                  rx={DOT_R * 0.55}
+                  fill={col.fill} fillOpacity={0.45}
                 />
               )}
             </G>
