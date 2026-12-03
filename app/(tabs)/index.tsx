@@ -1,5 +1,6 @@
 import React from 'react';
 import Icon from '../../src/components/Icon';
+import { trackOncePerSession } from '../../src/utils/track';
 import { tapLight, tapSelect } from '../../src/utils/haptics';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity, useWindowDimensions } from 'react-native';
 import { useFocusEffect } from 'expo-router';
@@ -51,6 +52,11 @@ const LABEL_OPTIONS = [
 const HAND_OPTIONS = [
   { label: 'Right-handed', value: 'right' },
   { label: 'Left-handed', value: 'left' },
+];
+
+const USAGE_OPTIONS = [
+  { label: 'Share', value: 'on' },
+  { label: "Don't share", value: 'off' },
 ];
 
 const THEME_OPTIONS = [
@@ -162,6 +168,7 @@ export default function FretboardScreen() {
   const markTapHintSeen = useStore(s => s.markTapHintSeen);
   const handleNotePress = React.useCallback((midi: number) => {
     markTapHintSeen();
+    trackOncePerSession('note_tapped');
     tapLight();
     playMidi(midi);
   }, [markTapHintSeen, playMidi]);
@@ -173,7 +180,7 @@ export default function FretboardScreen() {
     activeCaged, setActiveCaged,
     cagedTonality, setCagedTonality, cagedLayer, setCagedLayer,
     toggleCustomNote, clearCustomNotes,
-    labelSize, setLabelSize, fretRange, setFretRange, leftHanded, setLeftHanded,
+    labelSize, setLabelSize, fretRange, setFretRange, leftHanded, setLeftHanded, shareUsageData, setShareUsageData,
   } = useStore();
   // Pill picks + individually tapped neck positions, as pitch classes.
   const customNotes = useIdentifyNotes();
@@ -744,6 +751,12 @@ export default function FretboardScreen() {
         <View style={styles.section}>
           <PillSelector label="Playing hand" options={HAND_OPTIONS} value={leftHanded ? 'left' : 'right'}
             onChange={v => v && setLeftHanded(v === 'left')} allowDeselect={false} />
+        </View>
+        {/* Anonymous usage events only (utils/track.ts): which features get
+            used, never anything typed or identifying. */}
+        <View style={styles.section}>
+          <PillSelector label="Anonymous usage data" options={USAGE_OPTIONS} value={shareUsageData ? 'on' : 'off'}
+            onChange={v => v && setShareUsageData(v === 'on')} allowDeselect={false} />
         </View>
         <View style={styles.section}>
           <PillSelector label="Label size" options={LABEL_SIZE_OPTIONS} value={labelSize}

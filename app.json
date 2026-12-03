@@ -14,7 +14,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.renmussoftware.nodi",
-      "buildNumber": "100",
+      "buildNumber": "101",
       "infoPlist": {
         "UIBackgroundModes": [],
         "ITSAppUsesNonExemptEncryption": false
@@ -86,6 +86,8 @@
       "typedRoutes": true
     },
     "extra": {
+      "posthogKey": "phc_rT6hM8YgKVbx5fBama3B26xnppJE4DEy3v4oZXLfoFkm",
+      "posthogHost": "https://us.i.posthog.com",
       "router": {},
       "eas": {
         "projectId": "d59b5a1e-aae9-4dd5-9fda-a6ee4949df40"

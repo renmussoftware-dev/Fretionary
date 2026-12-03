@@ -15,6 +15,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import Onboarding from '../src/components/Onboarding';
 import { initAnalytics, maybePromptATT, logTutorialComplete } from '../src/utils/analytics';
+import { track } from '../src/utils/track';
 import { useStore, PAYWALL_PROMPT_MIN_ACTIONS } from '../src/store/useStore';
 import { maybeRequestPushPermission } from '../src/utils/notifications';
 import { syncReminder } from '../src/utils/reminder';
@@ -82,6 +83,7 @@ export default function RootLayout() {
     // Check if onboarding has been completed
     AsyncStorage.getItem(ONBOARDING_KEY).then(val => {
       setShowOnboarding(val === null);
+      if (val === null) track('onboarding_started');
     }).catch(() => setShowOnboarding(false));
   }, []);
 

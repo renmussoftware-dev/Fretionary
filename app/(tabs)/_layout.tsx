@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { Tabs, router } from 'expo-router';
+import { Tabs, router, usePathname } from 'expo-router';
+import { trackScreen } from '../../src/utils/track';
 import { View, StyleSheet } from 'react-native';
 import { useStore } from '../../src/store/useStore';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -23,6 +24,9 @@ export default function TabLayout() {
   // library, or today's practice session). Deferred a tick so the navigator
   // has finished mounting; if navigation isn't ready the app simply stays on
   // the Fretboard.
+  const pathname = usePathname();
+  useEffect(() => { trackScreen(pathname === '/' ? '/fretboard' : pathname); }, [pathname]);
+
   const landingTab = useStore(s => s.landingTab);
   const setLandingTab = useStore(s => s.setLandingTab);
   useEffect(() => {

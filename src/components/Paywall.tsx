@@ -11,6 +11,7 @@ import type { PurchasesPackage } from 'react-native-purchases';
 import { COLORS, SPACE, RADIUS, makeStyles } from '../constants/theme';
 import { useRevenueCat } from '../hooks/useRevenueCat';
 import { logPaywallView, logInitiateCheckout } from '../utils/analytics';
+import { track } from '../utils/track';
 import { openSupportEmail } from '../utils/support';
 import { useStore } from '../store/useStore';
 import { SCALES, CHORDS } from '../constants/music';
@@ -47,8 +48,14 @@ export default function Paywall({ context, onClose, onSuccess }: Props) {
   // Fire Meta ViewedContent funnel event the first time the paywall mounts
   // for this user session. Pairs with the server-side Subscribe/Purchase
   // events that RevenueCat sends after a successful purchase.
+  const unlockedRef = useRef(false);
   useEffect(() => {
     logPaywallView();
+    // `context` is what the user was reaching for, or absent for the
+    // timed prompt and the Support screen.
+    track('paywall_viewed', { context: context ?? 'none' });
+    return () => { if (!unlockedRef.current) track('paywall_dismissed', { context: context ?? 'none' }); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per visit
   }, []);
 
   // Monetization model is monthly subscription + lifetime one-time purchase.
@@ -86,10 +93,14 @@ export default function Paywall({ context, onClose, onSuccess }: Props) {
       currency: pkg.product.currencyCode,
       packageType: String(pkg.packageType).toLowerCase(),
     });
+    const purchase = { product: pkg.product.identifier, package_type: String(pkg.packageType).toLowerCase(), context: context ?? 'none' };
+    track('checkout_started', purchase);
     setPurchasing(true);
     const success = await purchasePackage(pkg);
     setPurchasing(false);
+    track(success ? 'purchase_completed' : 'purchase_not_completed', purchase);
     if (success) {
+      unlockedRef.current = true;
       // Successful purchase is a strong engagement signal — bump the counter
       // so the system review prompt fires sooner on a subsequent launch
       // (still subject to the install-age + last-prompted throttles in
@@ -107,7 +118,9 @@ export default function Paywall({ context, onClose, onSuccess }: Props) {
     setPurchasing(true);
     const success = await restorePurchases();
     setPurchasing(false);
+    track(success ? 'purchase_restored' : 'restore_found_nothing');
     if (success) {
+      unlockedRef.current = true;
       tapSuccess();
       setUnlocked('restored');
     } else {

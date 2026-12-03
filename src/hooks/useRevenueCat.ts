@@ -7,6 +7,7 @@ import Purchases, {
 import { Platform } from 'react-native';
 import { useStore } from '../store/useStore';
 import { linkFacebookAnonymousIDToRevenueCat } from '../utils/analytics';
+import { identifyUser } from '../utils/track';
 
 const REVENUECAT_API_KEY_IOS = 'appl_RISKMtoBkVaaMekfALDreNUNBRd';
 const REVENUECAT_API_KEY_ANDROID = 'goog_YTZzYwiWGFshnxkHZSAyNLckZQb';
@@ -55,6 +56,9 @@ export function useRevenueCat() {
 
         const customerInfo = await Purchases.getCustomerInfo();
         const isPro = customerInfo.entitlements.active[ENTITLEMENT_ID] !== undefined;
+        // Same anonymous ID in product analytics as in RevenueCat, so usage
+        // can be joined to revenue.
+        if (customerInfo.originalAppUserId) identifyUser(customerInfo.originalAppUserId);
         const offerings = await Purchases.getOfferings();
         const packages = offerings.current?.availablePackages ?? [];
 

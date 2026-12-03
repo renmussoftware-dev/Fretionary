@@ -4,6 +4,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as StoreReview from 'expo-store-review';
 import type { FretMap } from '../utils/diagramSvg';
+import { track, setTrackContext, setUsageDataEnabled } from '../utils/track';
 import type { PositionSystem } from '../utils/theory';
 import { getTuning, tuningNoteClasses } from '../constants/tunings';
 import type { CagedLayer, CagedTonality } from '../constants/music';
@@ -350,6 +351,9 @@ interface AppState {
   // chord boxes with the low E on the right). Persisted.
   leftHanded: boolean;
   setLeftHanded: (on: boolean) => void;
+  // Whether anonymous usage events are sent (utils/track.ts). Persisted.
+  shareUsageData: boolean;
+  setShareUsageData: (on: boolean) => void;
   markTapHintSeen: () => void;
 
   setRoot: (r: number) => void;
@@ -430,7 +434,12 @@ export const useStore = create<AppState>()(
       landingTab: null,
       tapHintSeen: false,
       leftHanded: false,
-      setLeftHanded: (leftHanded) => set({ leftHanded }),
+      setLeftHanded: (leftHanded) => {
+        if (leftHanded !== get().leftHanded) track('left_handed_changed', { left_handed: leftHanded });
+        set({ leftHanded });
+      },
+      shareUsageData: true,
+      setShareUsageData: (shareUsageData) => set({ shareUsageData }),
 
       setPendingNav: (pendingNav) => set({ pendingNav }),
       setLandingTab: (landingTab) => set({ landingTab }),
@@ -460,6 +469,7 @@ export const useStore = create<AppState>()(
           longestStreak: newLongest,
           activityDates: [...state.activityDates.filter(d => d !== today), today].slice(-ACTIVITY_LOG_MAX),
         });
+        track('practice_day_recorded', { streak: newStreak, longest_streak: newLongest });
       },
 
       recordDrillResult: (key, { correct, total, elapsedMs }) => {
@@ -476,27 +486,37 @@ export const useStore = create<AppState>()(
           recent: [...(prev?.recent ?? []), accuracy].slice(-DRILL_RECENT_MAX),
         };
         set({ drillStats: { ...get().drillStats, [key]: stat } });
+        track('drill_finished', { drill: key, correct, total, accuracy, seconds: Math.round(elapsedMs / 1000), new_best: better && !!prev });
         get().recordActivity();
       },
 
-      setReminderEnabled: (reminderEnabled) => set({ reminderEnabled }),
-      setReminderHour: (reminderHour) => set({ reminderHour }),
+      setReminderEnabled: (reminderEnabled) => {
+        track('reminder_changed', { enabled: reminderEnabled, hour: get().reminderHour });
+        set({ reminderEnabled });
+      },
+      setReminderHour: (reminderHour) => {
+        track('reminder_changed', { enabled: get().reminderEnabled, hour: reminderHour });
+        set({ reminderHour });
+      },
 
       // Idempotent — arrays act as Sets, adding a duplicate is a no-op so
       // callers can safely fire on every play without dedupe.
       recordScaleExplored: (scaleKey) => {
+        track('scale_played', { scale: scaleKey, tuning: get().tuningId });
         get().recordActivity();
         const list = get().scalesExplored;
         if (list.includes(scaleKey)) return;
         set({ scalesExplored: [...list, scaleKey] });
       },
       recordChordLearned: (chordKey) => {
+        track('chord_played', { chord: chordKey });
         get().recordActivity();
         const list = get().chordsLearned;
         if (list.includes(chordKey)) return;
         set({ chordsLearned: [...list, chordKey] });
       },
       recordProgressionPlayed: (name) => {
+        track('progression_played', { progression: name });
         get().recordActivity();
         const list = get().progressionsPlayed;
         if (list.includes(name)) return;
@@ -504,6 +524,7 @@ export const useStore = create<AppState>()(
       },
 
       recordExerciseDone: (id, { bpm, seconds, clean, inSession }) => {
+        track('exercise_finished', { exercise: id, bpm, seconds: Math.round(seconds), clean, in_session: inSession });
         const state = get();
         const prev = state.exerciseStats[id];
         const stat: ExerciseStat = {
@@ -554,7 +575,10 @@ export const useStore = create<AppState>()(
       setRoot: (root) => set({ root }),
       setScaleKey: (scaleKey) => set({ scaleKey, activePosition: null }),
       setChordKey: (chordKey) => set({ chordKey }),
-      setMode: (mode) => set({ mode, activePosition: null, activeCaged: null }),
+      setMode: (mode) => {
+        if (mode !== get().mode) track('mode_changed', { mode });
+        set({ mode, activePosition: null, activeCaged: null });
+      },
       setLabelMode: (labelMode) => set({ labelMode }),
       setActivePosition: (activePosition) => set({ activePosition }),
       // Position numbers mean different shapes in each system, so start over.
@@ -563,7 +587,10 @@ export const useStore = create<AppState>()(
       setCagedTonality: (cagedTonality) => set({ cagedTonality }),
       setCagedLayer: (cagedLayer) => set({ cagedLayer }),
       setShowAllFrets: (showAllFrets) => set({ showAllFrets }),
-      setIsPro: (isPro) => set({ isPro }),
+      setIsPro: (isPro) => {
+        setTrackContext({ is_pro: isPro });
+        set({ isPro });
+      },
       setTuningId: (tuningId) => set({ tuningId }),
 
       // Pill tap. Removing a note clears it entirely — both the neck-wide
@@ -623,6 +650,7 @@ export const useStore = create<AppState>()(
           set({ favorites: current.filter(f => itemKey(f) !== k) });
         } else {
           set({ favorites: [{ ...item, addedAt: Date.now() } as SavedItem, ...current] });
+          track('favorite_added', { kind: item.kind });
           // Adding a favorite is a positive action. Un-hearting isn't.
           get().recordPositiveAction();
         }
@@ -653,6 +681,7 @@ export const useStore = create<AppState>()(
       saveMap: (map) => {
         const rest = get().savedMaps.filter(m => m.id !== map.id);
         set({ savedMaps: [map, ...rest] });
+        track('map_saved', { dots: map.dots.length, orientation: map.orientation ?? 'horizontal' });
         // Saving a map is engagement of the same kind as favoriting.
         get().recordPositiveAction();
       },
@@ -692,7 +721,19 @@ export const useStore = create<AppState>()(
         savedMaps: s.savedMaps,
         tapHintSeen: s.tapHintSeen,
         leftHanded: s.leftHanded,
+        shareUsageData: s.shareUsageData,
       }),
     },
   ),
 );
+
+// Tell the tracker whether it may send, once the saved choice has loaded and
+// again whenever it changes. Until the first call it only queues.
+function applyUsageChoice() {
+  setUsageDataEnabled(useStore.getState().shareUsageData);
+}
+useStore.persist.onFinishHydration(applyUsageChoice);
+if (useStore.persist.hasHydrated()) applyUsageChoice();
+useStore.subscribe((s, prev) => {
+  if (s.shareUsageData !== prev.shareUsageData && useStore.persist.hasHydrated()) applyUsageChoice();
+});

@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useStore } from '../store/useStore';
 import { useRevenueCat } from './useRevenueCat';
+import { track } from '../utils/track';
 
 // What the user was reaching for when the paywall went up: the action to run
 // once they're Pro, and a short name for it the paywall can show ("Dorian",
@@ -31,6 +32,7 @@ export function useProGate() {
       action();
     } else {
       pending = { action, what };
+      track('pro_gate_hit', { feature: what ?? 'unnamed' });
       router.push('/paywall');
     }
   }

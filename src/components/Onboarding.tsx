@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { tapSelect } from '../utils/haptics';
+import { track } from '../utils/track';
 import { View, Text, TouchableOpacity, Animated } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Line, Text as SvgText } from 'react-native-svg';
@@ -184,6 +185,7 @@ export default function Onboarding({ onDone }: Props) {
   }
 
   function finish() {
+    track('onboarding_finished', { goal: goal?.key ?? 'none', left_handed: leftHanded });
     if (goal) {
       setMode(goal.mode);
       setRoot(goal.root);
@@ -213,7 +215,7 @@ export default function Onboarding({ onDone }: Props) {
         ) : <View />}
         {/* Skipping changes nothing: the app opens on its defaults. */}
         {step < STEPS - 1 && (
-          <TouchableOpacity onPress={onDone} hitSlop={12} accessibilityRole="button">
+          <TouchableOpacity onPress={() => { track('onboarding_skipped', { step }); onDone(); }} hitSlop={12} accessibilityRole="button">
             <Text style={styles.topLink}>Skip</Text>
           </TouchableOpacity>
         )}
@@ -244,7 +246,7 @@ export default function Onboarding({ onDone }: Props) {
                 return (
                   <TouchableOpacity
                     key={g.key}
-                    onPress={() => { tapSelect(); setGoalKey(g.key); }}
+                    onPress={() => { tapSelect(); track('onboarding_goal_chosen', { goal: g.key }); setGoalKey(g.key); }}
                     activeOpacity={0.8}
                     accessibilityRole="radio"
                     accessibilityState={{ selected }}
