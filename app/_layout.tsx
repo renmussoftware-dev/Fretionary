@@ -1,7 +1,7 @@
 import { Stack, router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { StyleSheet, View } from 'react-native';
+import { AppState, StyleSheet, View } from 'react-native';
 import { useEffect, useState } from 'react';
 import { ensureAudioSession } from '../src/utils/audioSession';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -19,10 +19,13 @@ import { track } from '../src/utils/track';
 import { useStore, PAYWALL_PROMPT_MIN_ACTIONS } from '../src/store/useStore';
 import { maybeRequestPushPermission } from '../src/utils/notifications';
 import { syncReminder } from '../src/utils/reminder';
+import { markFirstRun, maybeScheduleNudge, settleNudge, watchNotificationOpens } from '../src/utils/nudge';
 import { COLORS, loadTheme, useThemeName } from '../src/constants/theme';
 
 const ONBOARDING_KEY = 'fretionary_onboarded_v1';
 const PROACTIVE_PAYWALL_DELAY_MS = 800;
+// Let the moment that earned the notification ask land before asking.
+const PUSH_ASK_DELAY_MS = 1500;
 
 export default function RootLayout() {
   const [showOnboarding, setShowOnboarding] = useState<boolean | null>(null);
@@ -44,6 +47,14 @@ export default function RootLayout() {
   const lastActivityDate = useStore(s => s.lastActivityDate);
   const reminderEnabled = useStore(s => s.reminderEnabled);
   const reminderHour = useStore(s => s.reminderHour);
+
+  // The user has got something out of the app: finished a drill or an
+  // exercise, or played a few different chords and scales. That is the
+  // moment to ask about notifications.
+  const hadGoodMoment = useStore(s =>
+    Object.keys(s.drillStats).length > 0
+    || Object.keys(s.exerciseStats).length > 0
+    || s.chordsLearned.length + s.scalesExplored.length >= 3);
 
   const [fontsLoaded] = useFonts({
     // Map all four weights to a single family alias matching FONT_FAMILY.mono
@@ -83,7 +94,7 @@ export default function RootLayout() {
     // Check if onboarding has been completed
     AsyncStorage.getItem(ONBOARDING_KEY).then(val => {
       setShowOnboarding(val === null);
-      if (val === null) track('onboarding_started');
+      if (val === null) { track('onboarding_started'); markFirstRun(); }
     }).catch(() => setShowOnboarding(false));
   }, []);
 
@@ -97,16 +108,44 @@ export default function RootLayout() {
     }
   }, [showOnboarding]);
 
-  // Push permission ask — gated on the same engagement signal as the proactive
-  // paywall (3 favorites). Single-shot via AsyncStorage flag inside the util,
-  // so this useEffect can fire freely. After permission resolves (granted or
-  // denied), we don't ask again.
+  // Notification ask — after the user's first good moment, not on a cold
+  // launch. Single-shot via an AsyncStorage flag inside the util, so this
+  // effect can fire freely. It used to wait for 3 favorites, the same signal
+  // as the proactive paywall, which few people reach on day one and which
+  // put the two prompts on top of each other.
   useEffect(() => {
     if (showOnboarding !== false) return;
-    if (positiveActionCount < PAYWALL_PROMPT_MIN_ACTIONS) return;
-    // Schedule straight away if the user just said yes.
-    maybeRequestPushPermission().then(granted => { if (granted) syncReminder(); });
-  }, [showOnboarding, positiveActionCount]);
+    if (!hadGoodMoment) return;
+    const t = setTimeout(() => {
+      maybeRequestPushPermission('first_practice').then(async granted => {
+        if (!granted) return;
+        // Schedule straight away if the user just said yes.
+        await maybeScheduleNudge(useStore.getState().reminderEnabled);
+        syncReminder();
+      });
+    }, PUSH_ASK_DELAY_MS);
+    return () => clearTimeout(t);
+  }, [showOnboarding, hadGoodMoment]);
+
+  // Day-2 nudge upkeep, on launch and each time the app comes forward: drop
+  // a pending nudge if the user is back on their own, and set one up for a
+  // new install that already allows notifications. Then re-sync the
+  // reminder, which steps aside on the nudge's day.
+  useEffect(() => {
+    if (showOnboarding !== false) return;
+    async function upkeep() {
+      const on = useStore.getState().reminderEnabled;
+      await settleNudge(on);
+      await maybeScheduleNudge(on);
+      syncReminder();
+    }
+    upkeep();
+    const sub = AppState.addEventListener('change', state => { if (state === 'active') upkeep(); });
+    return () => sub.remove();
+  }, [showOnboarding, reminderEnabled]);
+
+  // nudge_opened / reminder_opened.
+  useEffect(() => watchNotificationOpens(), []);
 
   // Practice reminder — re-scheduled whenever the streak, today's practice
   // or the reminder settings change, so the pending notification is always

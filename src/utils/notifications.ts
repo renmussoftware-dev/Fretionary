@@ -10,15 +10,18 @@
  *
  * Permission flow: requestPushPermission() is the manual ask. It returns
  * true if the user granted (or had previously granted). We gate the ask
- * on engagement (called from app/_layout.tsx after the user crosses the
- * favorites threshold) so it doesn't fire on cold launch.
+ * on engagement (called from app/_layout.tsx after the user's first good
+ * moment: a finished drill or a few chords played) so it doesn't fire on
+ * cold launch.
  */
 
+import { Alert } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getDailyPick } from './dailyPick';
+import { track } from './track';
 
-const STREAK_REMINDER_ID = 'fretionary-streak-protection';
+export const STREAK_REMINDER_ID = 'fretionary-streak-protection';
 const PUSH_ASKED_KEY = 'fretionary_push_asked_v1';
 
 // Configure foreground notification display once at module load so a streak
@@ -51,7 +54,34 @@ async function currentPermissionGranted(): Promise<boolean> {
  * Returns true if notifications are currently granted (whether they were
  * just granted or were already granted from a prior session).
  */
-export async function maybeRequestPushPermission(): Promise<boolean> {
+export function maybeRequestPushPermission(trigger: string): Promise<boolean> {
+  // One ask at a time: the caller's effect can fire again while ours is up.
+  if (!asking) asking = askOnce(trigger).finally(() => { asking = null; });
+  return asking;
+}
+
+let asking: Promise<boolean> | null = null;
+
+/**
+ * Our own question before the system one. A "not now" here costs nothing:
+ * the system prompt, which iOS shows only once, is left unused, so the
+ * reminder switch on the Progress screen can still bring it up later.
+ */
+function softAsk(): Promise<boolean> {
+  return new Promise(resolve => {
+    Alert.alert(
+      'Want a daily scale or chord?',
+      'One notification a day with something to practice. You can turn it off any time on the Progress screen.',
+      [
+        { text: 'Not now', style: 'cancel', onPress: () => resolve(false) },
+        { text: 'Yes, remind me', onPress: () => resolve(true) },
+      ],
+      { cancelable: true, onDismiss: () => resolve(false) },
+    );
+  });
+}
+
+async function askOnce(trigger: string): Promise<boolean> {
   try {
     const asked = await AsyncStorage.getItem(PUSH_ASKED_KEY);
     if (asked) return currentPermissionGranted();
@@ -64,10 +94,17 @@ export async function maybeRequestPushPermission(): Promise<boolean> {
       return existing === 'granted';
     }
 
+    track('notification_ask_shown', { trigger });
+    const wanted = await softAsk();
+    await AsyncStorage.setItem(PUSH_ASKED_KEY, '1');
+    if (!wanted) {
+      track('notification_ask_answered', { trigger, answer: 'not_now' });
+      return false;
+    }
     const { status } = await Notifications.requestPermissionsAsync({
       ios: { allowAlert: true, allowSound: false, allowBadge: false },
     });
-    await AsyncStorage.setItem(PUSH_ASKED_KEY, '1');
+    track('notification_ask_answered', { trigger, answer: status === 'granted' ? 'granted' : 'denied' });
     return status === 'granted';
   } catch (e) {
     if (__DEV__) console.warn('[notifications] permission error', e);
@@ -111,6 +148,9 @@ export interface ReminderState {
   hour: number;             // 0-23, local time
   streak: number;           // live streak
   practicedToday: boolean;
+  // A day the reminder should skip because another notification (the day-2
+  // nudge) is already going out then.
+  avoidDay?: Date | null;
 }
 
 /**
@@ -118,10 +158,11 @@ export interface ReminderState {
  * reminder hour is still ahead, that's today — the reminder is there to
  * save today's practice. Otherwise it's tomorrow.
  */
-function nextReminderDate(hour: number, practicedToday: boolean): Date {
+function nextReminderDate(hour: number, practicedToday: boolean, avoidDay?: Date | null): Date {
   const d = new Date();
   d.setHours(hour, 0, 0, 0);
   if (practicedToday || d.getTime() <= Date.now()) d.setDate(d.getDate() + 1);
+  if (avoidDay && d.toDateString() === avoidDay.toDateString()) d.setDate(d.getDate() + 1);
   return d;
 }
 
@@ -141,7 +182,7 @@ export async function scheduleStreakReminder(state: ReminderState): Promise<void
 
     // Name that day's pick in the notification — a specific piece of content
     // gets tapped far more than a generic "open the app" reminder.
-    const reminderDate = nextReminderDate(state.hour, state.practicedToday);
+    const reminderDate = nextReminderDate(state.hour, state.practicedToday, state.avoidDay);
     const pick = getDailyPick(reminderDate);
 
     const title = state.streak >= 2
