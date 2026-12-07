@@ -573,8 +573,15 @@ export const useStore = create<AppState>()(
       },
 
       setRoot: (root) => set({ root }),
-      setScaleKey: (scaleKey) => set({ scaleKey, activePosition: null }),
-      setChordKey: (chordKey) => set({ chordKey }),
+      // "Viewed" = picked to look at, whether or not it is ever played.
+      setScaleKey: (scaleKey) => {
+        if (scaleKey !== get().scaleKey) track('scale_viewed', { scale: scaleKey });
+        set({ scaleKey, activePosition: null });
+      },
+      setChordKey: (chordKey) => {
+        if (chordKey !== get().chordKey) track('chord_viewed', { chord: chordKey, screen: 'fretboard' });
+        set({ chordKey });
+      },
       setMode: (mode) => {
         if (mode !== get().mode) track('mode_changed', { mode });
         set({ mode, activePosition: null, activeCaged: null });

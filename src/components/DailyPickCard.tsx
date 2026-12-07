@@ -52,7 +52,7 @@ export default function DailyPickCard() {
 
   function handlePress() {
     if (locked) {
-      requirePro(applyPick, pick.fullName);
+      requirePro(applyPick, pick.fullName, 'daily_pick');
       return;
     }
     applyPick();

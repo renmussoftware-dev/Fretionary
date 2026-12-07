@@ -27,12 +27,14 @@ export function useProGate() {
   // Runs `action` now if the user is Pro. Otherwise opens the paywall, and
   // the action runs after a successful purchase or restore, so the user lands
   // on the thing they tapped. `what` names it for the paywall's subheadline.
-  function requirePro(action: () => void, what?: string) {
+  // `source` says where the lock was met when it isn't the feature's own
+  // screen (e.g. 'daily_pick'), so analytics can tell those apart.
+  function requirePro(action: () => void, what?: string, source: string = 'in_place') {
     if (isPro) {
       action();
     } else {
       pending = { action, what };
-      track('pro_gate_hit', { feature: what ?? 'unnamed' });
+      track('pro_gate_hit', { feature: what ?? 'unnamed', source });
       router.push('/paywall');
     }
   }

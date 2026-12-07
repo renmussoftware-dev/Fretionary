@@ -24,6 +24,7 @@ import { getResolutions } from '../../src/constants/resolutions';
 import HeartButton from '../../src/components/HeartButton';
 import SavedSheet from '../../src/components/SavedSheet';
 import HelpSheet from '../../src/components/HelpSheet';
+import { track } from '../../src/utils/track';
 
 const CATEGORIES = ['All', 'Triads', 'Seventh', 'Extended', 'Sus'];
 const CAT_MAP: Record<string, string> = {
@@ -57,12 +58,19 @@ export default function ChordsScreen() {
       const key = pendingNav.chordKey;
       setPendingNav(null);
       if (!isPro && !isChordFree(key)) {
-        requirePro(() => setSelectedChord(key), `${key} chords`);
+        requirePro(() => setSelectedChord(key), `${key} chords`, 'saved');
       } else {
         setSelectedChord(key);
       }
     }
   }, [pendingNav, setPendingNav, isPro, requirePro]);
+  // "Viewed" = picked to look at, whether or not it is ever played. Skips the
+  // chord the screen opens on.
+  const firstChord = useRef(true);
+  useEffect(() => {
+    if (firstChord.current) { firstChord.current = false; return; }
+    track('chord_viewed', { chord: selectedChord, screen: 'chords' });
+  }, [selectedChord]);
   const drawerAnim = useRef(new Animated.Value(0)).current;
   const scrimAnim = useRef(new Animated.Value(0)).current;
 
