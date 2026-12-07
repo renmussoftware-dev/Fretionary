@@ -32,6 +32,7 @@ const QUEUE_MAX = 50;
 let enabled: boolean | null = null;
 let queue: Array<(c: PostHogClient) => void> = [];
 let client: PostHogClient | null | undefined;
+let context: TrackProps = {};
 
 function getClient(): PostHogClient | null {
   if (client === undefined) {
@@ -92,7 +93,9 @@ export function setUsageDataEnabled(on: boolean) {
 /** Record that something happened. Event names are snake_case, past tense. */
 export function track(event: string, props?: TrackProps) {
   if (__DEV__) console.log('[track]', event, props ?? '');
-  run(c => c.capture(event, props));
+  // Read the context when the event happens, not when it is finally sent.
+  const merged = { ...context, ...props };
+  run(c => c.capture(event, merged));
 }
 
 const sentThisSession = new Set<string>();
@@ -107,7 +110,8 @@ export function trackOncePerSession(event: string, props?: TrackProps) {
 /** A tab or screen came into view. */
 export function trackScreen(name: string) {
   if (__DEV__) console.log('[track] screen', name);
-  run(c => { c.screen(name).catch(() => {}); });
+  const merged = { ...context };
+  run(c => { c.screen(name, merged).catch(() => {}); });
 }
 
 /**
@@ -118,7 +122,11 @@ export function identifyUser(id: string) {
   run(c => c.identify(id));
 }
 
-/** Properties attached to every later event, e.g. { is_pro: true }. */
+/**
+ * Properties attached to every later event, e.g. { is_pro: true }. Merged in
+ * here rather than left to the SDK's register(), which did not put them on
+ * events in the first release build.
+ */
 export function setTrackContext(props: TrackProps) {
-  run(c => { c.register(props).catch(() => {}); });
+  context = { ...context, ...props };
 }
