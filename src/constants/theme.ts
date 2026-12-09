@@ -6,6 +6,7 @@
 export const APP_NAME = 'Fretionary';
 
 import { useSyncExternalStore } from 'react';
+import { track } from '../utils/track';
 import {
   Appearance, Dimensions, Platform, StyleSheet,
   type ImageStyle, type TextStyle, type ViewStyle,
@@ -202,6 +203,7 @@ function applyTheme(name: ThemeName) {
 export function setThemeName(name: ThemeName) {
   if (name === activeTheme) return;
   applyTheme(name);
+  track('theme_changed', { theme: name });
   AsyncStorage.setItem(THEME_KEY, name).catch(() => {});
 }
 

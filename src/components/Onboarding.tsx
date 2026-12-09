@@ -4,7 +4,7 @@ import { track } from '../utils/track';
 import { View, Text, TouchableOpacity, Animated } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Line, Text as SvgText } from 'react-native-svg';
-import { SPACE, RADIUS, FONT_FAMILY, makeStyles } from '../constants/theme';
+import { SPACE, RADIUS, FONT_FAMILY, makeStyles, setThemeName, useThemeName, type ThemeName } from '../constants/theme';
 import { useStore, type AppMode, type LandingTab } from '../store/useStore';
 
 interface Props {
@@ -173,6 +173,8 @@ export default function Onboarding({ onDone }: Props) {
   const leftHanded = useStore(s => s.leftHanded);
   const setLeftHanded = useStore(s => s.setLeftHanded);
 
+  const themeName = useThemeName();
+
   const goal = GOALS.find(g => g.key === goalKey) ?? null;
 
   function goTo(next: number) {
@@ -185,7 +187,7 @@ export default function Onboarding({ onDone }: Props) {
   }
 
   function finish() {
-    track('onboarding_finished', { goal: goal?.key ?? 'none', left_handed: leftHanded });
+    track('onboarding_finished', { goal: goal?.key ?? 'none', left_handed: leftHanded, theme: themeName });
     if (goal) {
       setMode(goal.mode);
       setRoot(goal.root);
@@ -232,6 +234,28 @@ export default function Onboarding({ onDone }: Props) {
               <Text style={styles.subtitle}>
                 Every scale, chord and progression, everywhere on the neck. You can see it, hear it, and practice it.
               </Text>
+              {/* Applies straight away, so the choice is made by looking at it. */}
+              <Text style={styles.handLabel}>How should it look?</Text>
+              <View style={styles.handRow} accessibilityRole="radiogroup">
+                {([
+                  { name: 'dark',  title: 'Dark' },
+                  { name: 'light', title: 'Light' },
+                ] as { name: ThemeName; title: string }[]).map(t => {
+                  const selected = themeName === t.name;
+                  return (
+                    <TouchableOpacity
+                      key={t.name}
+                      onPress={() => { tapSelect(); setThemeName(t.name); }}
+                      activeOpacity={0.8}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected }}
+                      style={[styles.handOption, styles.themeOption, selected && styles.optionSelected]}
+                    >
+                      <Text style={styles.handTitle}>{t.title}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
             </View>
           </>
         )}
@@ -359,6 +383,7 @@ const useStyles = makeStyles(COLORS => ({
   handLabel:        { fontSize: 13, fontWeight: '600', color: COLORS.textMuted, marginTop: SPACE.xl, marginBottom: SPACE.sm },
   handRow:          { flexDirection: 'row', gap: SPACE.sm, width: '100%' },
   handOption:       { flex: 1, paddingVertical: 10, paddingHorizontal: SPACE.md, borderRadius: RADIUS.lg, borderWidth: 2, borderColor: COLORS.border, backgroundColor: COLORS.surface },
+  themeOption:      { alignItems: 'center', paddingVertical: 12 },
   handTitle:        { fontSize: 14, fontWeight: '600', color: COLORS.text },
   handSub:          { fontSize: 11, color: COLORS.textMuted, marginTop: 2 },
 

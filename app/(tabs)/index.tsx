@@ -3,7 +3,7 @@ import Icon from '../../src/components/Icon';
 import { trackOncePerSession } from '../../src/utils/track';
 import { tapLight, tapSelect } from '../../src/utils/haptics';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity, useWindowDimensions } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Fretboard, { INVERSION_COLORS } from '../../src/components/Fretboard';
 import TopBar from '../../src/components/TopBar';
@@ -22,10 +22,7 @@ import ChordBox from '../../src/components/ChordBox';
 const CAGED_PROTOTYPE_ROOT: Record<string, number> = {
   C: 0, A: 9, G: 7, E: 4, D: 2,
 };
-import {
-  COLORS, SPACE, RADIUS, FONT_FAMILY, makeStyles,
-  setThemeName, useThemeName, type ThemeName,
-} from '../../src/constants/theme';
+import { COLORS, SPACE, RADIUS, FONT_FAMILY, makeStyles } from '../../src/constants/theme';
 import {
   NOTES, NOTE_DISPLAY,
   SCALES, CHORDS, CAGED_ORDER, CAGED_COLORS, CAGED_SHAPES,
@@ -47,21 +44,6 @@ const LABEL_OPTIONS = [
   { label: 'Degree', value: 'degree' },
   { label: 'Interval', value: 'interval' },
   { label: 'None', value: 'none' },
-];
-
-const HAND_OPTIONS = [
-  { label: 'Right-handed', value: 'right' },
-  { label: 'Left-handed', value: 'left' },
-];
-
-const USAGE_OPTIONS = [
-  { label: 'Share', value: 'on' },
-  { label: "Don't share", value: 'off' },
-];
-
-const THEME_OPTIONS = [
-  { label: 'Dark', value: 'dark' },
-  { label: 'Light', value: 'light' },
 ];
 
 const LABEL_SIZE_OPTIONS = [
@@ -134,7 +116,6 @@ const FRET_RANGE_OPTIONS = [
 
 export default function FretboardScreen() {
   const styles = useStyles();
-  const themeName = useThemeName();
   const { width: screenW, height: screenH } = useWindowDimensions();
   // Shortest edge, not width: a phone turned landscape is 800+ wide and the
   // old `screenW >= 768` check would have flipped it into the tablet layout.
@@ -180,7 +161,7 @@ export default function FretboardScreen() {
     activeCaged, setActiveCaged,
     cagedTonality, setCagedTonality, cagedLayer, setCagedLayer,
     toggleCustomNote, clearCustomNotes,
-    labelSize, setLabelSize, fretRange, setFretRange, leftHanded, setLeftHanded, shareUsageData, setShareUsageData,
+    labelSize, setLabelSize, fretRange, setFretRange,
   } = useStore();
   // Pill picks + individually tapped neck positions, as pitch classes.
   const customNotes = useIdentifyNotes();
@@ -749,22 +730,9 @@ export default function FretboardScreen() {
           <PillSelector label="Note labels" options={LABEL_OPTIONS} value={labelMode}
             onChange={v => v && setLabelMode(v as any)} allowDeselect={false} />
         </View>
-        {/* Display section — readability controls. These apply across every
-            fretboard mode and persist. Appearance is app-wide. */}
-        <View style={styles.section}>
-          <PillSelector label="Appearance" options={THEME_OPTIONS} value={themeName}
-            onChange={v => v && setThemeName(v as ThemeName)} allowDeselect={false} />
-        </View>
-        <View style={styles.section}>
-          <PillSelector label="Playing hand" options={HAND_OPTIONS} value={leftHanded ? 'left' : 'right'}
-            onChange={v => v && setLeftHanded(v === 'left')} allowDeselect={false} />
-        </View>
-        {/* Anonymous usage events only (utils/track.ts): which features get
-            used, never anything typed or identifying. */}
-        <View style={styles.section}>
-          <PillSelector label="Anonymous usage data" options={USAGE_OPTIONS} value={shareUsageData ? 'on' : 'off'}
-            onChange={v => v && setShareUsageData(v === 'on')} allowDeselect={false} />
-        </View>
+        {/* Display section — readability controls for the neck. These apply
+            across every fretboard mode and persist. App-wide settings
+            (appearance, playing hand, usage data) are in Tools → Settings. */}
         <View style={styles.section}>
           <PillSelector label="Label size" options={LABEL_SIZE_OPTIONS} value={labelSize}
             onChange={v => v && setLabelSize(v as any)} allowDeselect={false} />
@@ -773,6 +741,13 @@ export default function FretboardScreen() {
           <PillSelector label="Fret range" options={FRET_RANGE_OPTIONS} value={fretRange}
             onChange={v => v && setFretRange(v as any)} allowDeselect={false} />
         </View>
+        <TouchableOpacity
+          onPress={() => router.push({ pathname: '/(tabs)/tools', params: { tool: 'settings' } })}
+          activeOpacity={0.7}
+          style={styles.settingsLink}
+        >
+          <Text style={styles.settingsLinkText}>Appearance, playing hand and more in Settings →</Text>
+        </TouchableOpacity>
         <View style={{ height: SPACE.xxl }} />
     </>
   );
@@ -846,6 +821,8 @@ const useStyles = makeStyles(COLORS => ({
   tabletFbWrap:    { backgroundColor: COLORS.bgElevated, borderBottomWidth: 1, borderBottomColor: COLORS.border, paddingVertical: SPACE.lg },
   tabletControls:  { flex: 1 },
   section: { marginTop: SPACE.lg },
+  settingsLink: { marginTop: SPACE.xl, paddingHorizontal: SPACE.lg, paddingVertical: SPACE.sm },
+  settingsLinkText: { fontSize: 13, fontWeight: '600', color: COLORS.textMuted },
   sectionLabel: {
     fontSize: 10,
     fontWeight: '600',

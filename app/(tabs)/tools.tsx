@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useLocalSearchParams } from 'expo-router';
 import {
   View, Text, ScrollView, TouchableOpacity, StyleSheet,
 } from 'react-native';
@@ -7,14 +8,16 @@ import { COLORS, FONT_FAMILY, RADIUS, SPACE, makeStyles } from '../../src/consta
 import Metronome from '../../src/components/Metronome';
 import Guide from '../../src/components/Guide';
 import MapBuilder from '../../src/components/MapBuilder';
+import Settings from '../../src/components/Settings';
 import { SUPPORT_EMAIL, openSupportEmail, requestInlineReview, openStoreReview } from '../../src/utils/support';
 
-type ToolMode = 'guide' | 'maps' | 'metronome' | 'support';
+type ToolMode = 'guide' | 'maps' | 'metronome' | 'settings' | 'support';
 
 const TOOLS: { mode: ToolMode; label: string; sub: string }[] = [
   { mode: 'guide',     label: 'Guide',     sub: 'Features & what\u2019s free' },
   { mode: 'maps',      label: 'Maps',      sub: 'Custom diagrams & PDF' },
   { mode: 'metronome', label: 'Metronome', sub: 'BPM & time sig' },
+  { mode: 'settings',  label: 'Settings',  sub: 'Appearance & more' },
   { mode: 'support',   label: 'Support',   sub: 'Bugs & feedback' },
 ];
 
@@ -63,9 +66,16 @@ export default function ToolsScreen() {
   const styles = useStyles();
   const [mode, setMode] = useState<ToolMode>('guide');
 
+  // Other screens can link straight to a tool: /(tabs)/tools?tool=settings.
+  const { tool } = useLocalSearchParams<{ tool?: string }>();
+  useEffect(() => {
+    if (tool && TOOLS.some(t => t.mode === tool)) setMode(tool as ToolMode);
+  }, [tool]);
+
   let body: React.ReactNode;
   if (mode === 'guide')            body = <Guide />;
   else if (mode === 'maps')        body = <MapBuilder />;
+  else if (mode === 'settings')    body = <Settings />;
   else if (mode === 'support')     body = <Support />;
   else                             body = <Metronome />;
 
