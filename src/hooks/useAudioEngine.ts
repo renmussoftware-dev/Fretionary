@@ -4,6 +4,7 @@ import { Audio } from 'expo-av';
 import { Sound } from 'expo-av/build/Audio';
 import { Asset } from 'expo-asset';
 import { ensureAudioSession } from '../utils/audioSession';
+import { trackOncePerSession } from '../utils/track';
 // Android-only low-latency polyphonic playback via SoundPool. The functions
 // no-op on iOS (the module isn't loaded there) so it's safe to call from
 // shared code paths — we still gate at the useEffect / playMidi level to
@@ -13,7 +14,6 @@ import {
   loadSound as soundPoolLoad,
   playSound as soundPoolPlay,
   stopAllSounds as soundPoolStopAll,
-  unloadAllSounds as soundPoolUnloadAll,
 } from '../../modules/fretionary-sound-pool/src/FretionarySoundPoolModule';
 
 // ── String open-string MIDI notes (standard tuning) ──────────────────────────
@@ -120,103 +120,188 @@ export function fretstToMidiNotes(frets: (number | null)[]): number[] {
   return notes;
 }
 
+// ── Shared engine ────────────────────────────────────────────────────────────
+// One sample set for the whole app. The engine used to live inside the hook,
+// so each screen that called useAudioEngine (Fretboard, Chords, Progressions)
+// loaded its own copy: 3 x 73 AVPlayers on iOS, and the same samples three
+// times over into the Android SoundPool. That is a lot to ask of the system
+// media server, which every app on the phone shares, and a load that failed
+// under that pressure was swallowed and left the note silent. The tabs stay
+// mounted for the life of the app, so the engine is never unloaded.
+
+// iOS: expo-av Sound per audio file. Android plays through SoundPool.
+let iosSounds: Record<string, Sound> = {};
+const iosPending: Record<string, Promise<Sound | null>> = {};
+let loadPromise: Promise<void> | null = null;
+
+// iOS session upkeep. The session is re-asserted (see ensureAudioSession)
+// on the first note after launch, after every return to the foreground, at
+// the start of each Hear-scale / chord run, and after an idle gap — an
+// interruption that never backgrounds the app (an alarm, a Siri request)
+// still kills the session. Notes that arrive while a re-assert is in flight
+// wait for the same one, so a strum stays in order.
+const IDLE_REASSERT_MS = 15_000;
+let sessionDirty = true;
+let sessionPromise: Promise<unknown> | null = null;
+let lastPlayAt = 0;
+let appStateWatched = false;
+
+// Watchdog. A player can die without any error reaching JS: after the system
+// media server restarts, every AVPlayer is dead and expo-av only sets a flag.
+// playAsync() still resolves. So the first note of each burst is checked a
+// moment later, and if it never started the whole set is rebuilt.
+const PROBE_DELAY_MS = 350;
+const REBUILD_MIN_GAP_MS = 30_000;
+let probeNext = true;
+let lastRebuildAt = 0;
+const playSeq: Record<string, number> = {};
+
+function reportAudioProblem(kind: string, error?: unknown) {
+  if (__DEV__) console.warn('[audio]', kind, error ?? '');
+  trackOncePerSession(`audio_${kind}`, {
+    platform: Platform.OS,
+    message: error instanceof Error ? error.message.slice(0, 120) : null,
+  });
+}
+
+function loadIosSound(name: string): Promise<Sound | null> {
+  const ready = iosSounds[name];
+  if (ready) return Promise.resolve(ready);
+  if (!AUDIO_FILES[name]) return Promise.resolve(null);
+  // A failed load isn't remembered, so the next play of this note tries again.
+  return iosPending[name] ??= Audio.Sound.createAsync(
+    AUDIO_FILES[name],
+    { shouldPlay: false, volume: 1.0, progressUpdateIntervalMillis: 100 },
+  )
+    .then(({ sound }) => { iosSounds[name] = sound; return sound as Sound | null; })
+    .catch(e => { reportAudioProblem('load_failed', e); return null; })
+    .finally(() => { delete iosPending[name]; });
+}
+
+async function loadAllSounds() {
+  if (Platform.OS === 'android') {
+    // Android path: load every sample into the native SoundPool. Expo
+    // asset() returns a require()-handle that needs to be materialized to
+    // a local file path before SoundPool can decode it — that's what
+    // downloadAsync does (it's a misleading name: for bundled assets it
+    // just copies them into cache, no network involved). We fire all the
+    // loads in parallel: downloadAsync calls are independent file copies,
+    // and SoundPool's native load() enqueues to its own decode thread
+    // and immediately returns a soundId — the wait happens entirely on
+    // the OnLoadComplete callback so parallel JS calls aren't blocking
+    // each other.
+    await Promise.all(
+      Object.entries(AUDIO_FILES).map(async ([name, src]) => {
+        try {
+          const asset = Asset.fromModule(src);
+          await asset.downloadAsync();
+          if (asset.localUri) {
+            await soundPoolLoad(name, asset.localUri);
+          }
+        } catch {
+          // skip missing files silently
+        }
+      }),
+    );
+    return;
+  }
+
+  // iOS path. AVPlayer handles polyphony cleanly so expo-av stays.
+  await ensureAudioSession();
+
+  // Small delay to let audio session fully activate on iPad
+  await new Promise(resolve => setTimeout(resolve, 100));
+
+  // Load in small batches to avoid overwhelming iPad audio session
+  const names = Object.keys(AUDIO_FILES);
+  const BATCH_SIZE = 10;
+  for (let i = 0; i < names.length; i += BATCH_SIZE) {
+    await Promise.all(names.slice(i, i + BATCH_SIZE).map(loadIosSound));
+  }
+}
+
+function startEngine() {
+  loadPromise ??= loadAllSounds().catch(e => reportAudioProblem('load_failed', e));
+  if (Platform.OS === 'ios' && !appStateWatched) {
+    appStateWatched = true;
+    AppState.addEventListener('change', state => {
+      if (state === 'active') sessionDirty = true;
+    });
+  }
+}
+
+// Throw the iOS players away and load fresh ones. Notes played meanwhile
+// load their own sample on demand.
+function rebuildIosEngine(reason: string) {
+  const now = Date.now();
+  if (now - lastRebuildAt < REBUILD_MIN_GAP_MS) return;
+  lastRebuildAt = now;
+  reportAudioProblem('engine_rebuilt', new Error(reason));
+  const old = Object.values(iosSounds);
+  iosSounds = {};
+  sessionDirty = true;
+  old.forEach(s => { s.unloadAsync().catch(() => {}); });
+  loadPromise = loadAllSounds().catch(e => reportAudioProblem('load_failed', e));
+}
+
+function probeIosSound(name: string, sound: Sound, seq: number) {
+  setTimeout(async () => {
+    // Replayed, replaced or backgrounded since: nothing to learn here.
+    if (playSeq[name] !== seq || iosSounds[name] !== sound) return;
+    if (AppState.currentState !== 'active') return;
+    try {
+      const st = await sound.getStatusAsync();
+      if (st.isLoaded && (st.isPlaying || st.positionMillis > 0)) return;
+    } catch {
+      // fall through to the rebuild
+    }
+    if (playSeq[name] !== seq || AppState.currentState !== 'active') return;
+    rebuildIosEngine('silent_player');
+  }, PROBE_DELAY_MS);
+}
+
+async function playIosSound(name: string, isRetry = false): Promise<void> {
+  const now = Date.now();
+  if (sessionDirty || now - lastPlayAt > IDLE_REASSERT_MS) {
+    sessionDirty = false;
+    probeNext = true;
+    sessionPromise = ensureAudioSession().finally(() => { sessionPromise = null; });
+  }
+  lastPlayAt = now;
+  if (sessionPromise) await sessionPromise;
+
+  // Not loaded yet (played during startup, or its load failed): load it now.
+  const sound = await loadIosSound(name);
+  if (!sound) return;
+
+  const seq = (playSeq[name] = (playSeq[name] ?? 0) + 1);
+  try {
+    await sound.setPositionAsync(0);
+    await sound.playAsync();
+  } catch (e) {
+    // The player or the session is in a bad state. Replace this player,
+    // re-assert the session and try once more before giving up.
+    if (iosSounds[name] === sound) delete iosSounds[name];
+    sound.unloadAsync().catch(() => {});
+    if (isRetry) {
+      reportAudioProblem('play_failed', e);
+      return;
+    }
+    sessionDirty = true;
+    return playIosSound(name, true);
+  }
+  if (probeNext) {
+    probeNext = false;
+    probeIosSound(name, sound, seq);
+  }
+}
+
 export function useAudioEngine() {
-  // iOS-only: pool of expo-av Sound instances, one per audio file. On Android
-  // we don't touch this ref at all — playback goes through SoundPool.
-  const soundsRef = useRef<Record<string, Sound>>({});
-  const loadedRef = useRef(false);
   const progressionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // iOS: the audio session can be silently deactivated while we're
-  // backgrounded or after another app takes audio focus, which makes a
-  // later playAsync() run into a dead session and produce no sound. We
-  // re-assert the session on every foreground return and once before each
-  // Hear-Scale / progression run. This ref throttles the pre-play re-assert
-  // to once per playback burst so single notes stay snappy.
-  const sessionDirtyRef = useRef(true);
 
   useEffect(() => {
-    async function loadAll() {
-      if (Platform.OS === 'android') {
-        // Android path: load every sample into the native SoundPool. Expo
-        // asset() returns a require()-handle that needs to be materialized to
-        // a local file path before SoundPool can decode it — that's what
-        // downloadAsync does (it's a misleading name: for bundled assets it
-        // just copies them into cache, no network involved). We fire all the
-        // loads in parallel: downloadAsync calls are independent file copies,
-        // and SoundPool's native load() enqueues to its own decode thread
-        // and immediately returns a soundId — the wait happens entirely on
-        // the OnLoadComplete callback so parallel JS calls aren't blocking
-        // each other.
-        await Promise.all(
-          Object.entries(AUDIO_FILES).map(async ([name, src]) => {
-            try {
-              const asset = Asset.fromModule(src);
-              await asset.downloadAsync();
-              if (asset.localUri) {
-                await soundPoolLoad(name, asset.localUri);
-              }
-            } catch {
-              // skip missing files silently
-            }
-          }),
-        );
-        loadedRef.current = true;
-        return;
-      }
-
-      // iOS path. AVPlayer handles polyphony cleanly so expo-av stays.
-      await ensureAudioSession();
-
-      // Small delay to let audio session fully activate on iPad
-      await new Promise(resolve => setTimeout(resolve, 100));
-
-      const loaded: Record<string, Sound> = {};
-
-      // Load in small batches to avoid overwhelming iPad audio session
-      const entries = Object.entries(AUDIO_FILES);
-      const BATCH_SIZE = 10;
-      for (let i = 0; i < entries.length; i += BATCH_SIZE) {
-        const batch = entries.slice(i, i + BATCH_SIZE);
-        await Promise.all(
-          batch.map(async ([name, src]) => {
-            try {
-              const { sound } = await Audio.Sound.createAsync(
-                src,
-                { shouldPlay: false, volume: 1.0, progressUpdateIntervalMillis: 100 }
-              );
-              loaded[name] = sound;
-            } catch {
-              // skip missing files silently
-            }
-          })
-        );
-      }
-      soundsRef.current = loaded;
-      loadedRef.current = true;
-    }
-    loadAll();
-
-    // Re-assert the audio session whenever the app comes back to the
-    // foreground. This is the primary fix for the intermittent iOS
-    // "no sound" reports: another audio app (or a call, or backgrounding)
-    // deactivates our AVAudioSession, and without this the session stays
-    // dead until an app relaunch. Android's session model doesn't need it.
-    const sub = Platform.OS === 'ios'
-      ? AppState.addEventListener('change', (state) => {
-          if (state === 'active') {
-            sessionDirtyRef.current = true;
-            ensureAudioSession();
-          }
-        })
-      : null;
-
+    startEngine();
     return () => {
-      sub?.remove();
-      if (Platform.OS === 'android') {
-        soundPoolUnloadAll();
-      } else {
-        Object.values(soundsRef.current).forEach(s => s.unloadAsync());
-      }
       if (progressionTimerRef.current) clearTimeout(progressionTimerRef.current);
     };
   }, []);
@@ -234,46 +319,14 @@ export function useAudioEngine() {
       return;
     }
 
-    // iOS path. AVPlayer-backed Sound from expo-av.
-    // Re-assert the audio session once per playback burst if it may have
-    // gone stale (initial load, or a foreground return). Cheap and
-    // idempotent; the throttle keeps rapid scale notes from each paying
-    // the round-trip. This is what makes Hear Scale reliably audible
-    // after another app has held audio focus.
-    if (sessionDirtyRef.current) {
-      sessionDirtyRef.current = false;
-      await ensureAudioSession();
-    }
-    let sound = soundsRef.current[name];
-
-    // If sound wasn't loaded (iPad race condition), try loading it now
-    if (!sound && AUDIO_FILES[name]) {
-      try {
-        await ensureAudioSession();
-        const { sound: newSound } = await Audio.Sound.createAsync(
-          AUDIO_FILES[name], { shouldPlay: false, volume: 1.0 }
-        );
-        soundsRef.current[name] = newSound;
-        sound = newSound;
-      } catch {
-        return;
-      }
-    }
-
-    if (!sound) return;
-    try {
-      await sound.setPositionAsync(0);
-      await sound.playAsync();
-    } catch {
-      // ignore playback errors
-    }
+    await playIosSound(name);
   }, []);
 
   const playChord = useCallback(async (frets: (number | null)[]) => {
     const notes = fretstToMidiNotes(frets);
     // Re-arm the iOS session check so the first note of this run re-asserts
     // the session even if it went stale while we stayed foregrounded.
-    if (Platform.OS === 'ios') sessionDirtyRef.current = true;
+    if (Platform.OS === 'ios') sessionDirty = true;
     // Strum effect: slight delay between strings (low to high)
     await Promise.all(
       notes.map((midi, i) =>
@@ -334,7 +387,7 @@ export function useAudioEngine() {
     stopProgression();
     // Re-arm the iOS session check so the first note of this run re-asserts
     // the session even if it went stale while we stayed foregrounded.
-    if (Platform.OS === 'ios') sessionDirtyRef.current = true;
+    if (Platform.OS === 'ios') sessionDirty = true;
     let idx = 0;
 
     function step() {
