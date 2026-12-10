@@ -53,10 +53,11 @@ const POSITION_ORDER: readonly CagedLetter[] = ['E', 'D', 'C', 'A', 'G'];
  * roots and every scale — the boxes never moved when you changed key.
  *
  * Pentatonic and blues scales don't use these windows — see
- * getPentatonicBoxes. For everything else the windows are CAGED geometry in
- * standard tuning (which is what the CAGED tab pins), so in an alternate
- * tuning they stay put as hand positions while the notes inside them follow
- * the tuning.
+ * getPentatonicBoxes — and every other scale gets exact cells around the
+ * shape's scale window — see getCagedScalePositions. The windows are CAGED
+ * geometry in standard tuning (which is what the CAGED tab pins), so in an
+ * alternate tuning they stay put as hand positions while the notes inside
+ * them follow the tuning.
  *
  * With `system` set to '3nps' every scale uses getThreeNpsPositions instead.
  */
@@ -69,7 +70,9 @@ export function getScalePositions(
   if (system === '3nps' && scaleKey) return getThreeNpsPositions(root, scaleKey, noteClasses);
   const boxes = scaleKey ? getPentatonicBoxes(root, scaleKey, noteClasses) : null;
   if (boxes) return boxes;
+  if (scaleKey) return getCagedScalePositions(root, scaleKey, noteClasses);
 
+  // No scale: bare hand-span windows on the chord grips (marketing visuals).
   const starts: number[] = [];
   for (const shape of POSITION_ORDER) {
     let start = getCagedCaretFret(root, shape) + CAGED_SHAPES[shape].fretSpan[0];
@@ -85,6 +88,100 @@ export function getScalePositions(
   if (starts[4] - 12 >= 0) starts[4] -= 12;
 
   return starts.map(start => ({ start, end: Math.min(start + POSITION_SPAN, 24) }));
+}
+
+/**
+ * The five CAGED positions of a non-pentatonic scale, as exact cells.
+ *
+ * Each position is the scale window the CAGED tab uses for that shape (major
+ * or minor twin, picked by the scale's 3rd), not the chord grip padded to a
+ * hand span: C major position 1 is the E shape's 7–10, where the old
+ * grip-based window lit 8–12 — it dropped the fret-7 notes and picked up the
+ * fret-12 ones that belong to the next shape.
+ *
+ * A fret rectangle still isn't quite a position. Some shapes need one note a
+ * fret outside the window to keep the scale unbroken (C major's A shape at
+ * 2–5 has no F between the E and G on top; it's the pinky stretch to fret 6
+ * on the B string), and modes move notes around inside the major/minor
+ * window. So after collecting the window's notes, any scale pitch missing
+ * from the run is added at its nearest fret outside the window, preferring
+ * the stretch up. Pitches follow the actual tuning.
+ */
+function getCagedScalePositions(
+  root: number,
+  scaleKey: string,
+  noteClasses: readonly number[],
+): ScalePosition[] {
+  const notes = getScaleNotes(root, scaleKey);
+  const tonality: CagedTonality =
+    notes.includes((root + 3) % 12) && !notes.includes((root + 4) % 12) ? 'minor' : 'major';
+  const openPitch = getOpenPitches(noteClasses);
+  const low = noteClasses.length - 1;
+  const inScale = (pitch: number) => notes.includes(((noteClasses[low] + pitch) % 12 + 12) % 12);
+
+  const starts: number[] = [];
+  for (const shape of POSITION_ORDER) {
+    let start = getCagedCaretFret(root, shape) + CAGED_SHAPES[shape].scaleWindow[tonality][0];
+    // Each position sits above the previous one, within an octave of it.
+    const prev = starts[starts.length - 1];
+    if (prev !== undefined) {
+      while (start < prev) start += 12;
+      while (start - 12 >= prev) start -= 12;
+    }
+    starts.push(start);
+  }
+  // Position 5 is usually taught behind position 1 rather than up past 4.
+  if (starts[4] - 12 >= 0) starts[4] -= 12;
+
+  return starts.map((start, i) => {
+    const [wLo, wHi] = CAGED_SHAPES[POSITION_ORDER[i]].scaleWindow[tonality];
+    const lo = Math.max(0, start);
+    const hi = Math.min(start + (wHi - wLo), 24);
+
+    const cells: { s: number; f: number }[] = [];
+    const covered = new Set<number>();
+    for (let s = 0; s <= low; s++) {
+      for (let f = lo; f <= hi; f++) {
+        if (inScale(openPitch[s] + f)) {
+          cells.push({ s, f });
+          covered.add(openPitch[s] + f);
+        }
+      }
+    }
+    if (cells.length === 0) return { start: lo, end: hi, cells: new Set<string>() };
+
+    const minP = Math.min(...covered);
+    const maxP = Math.max(...covered);
+    for (let p = minP + 1; p < maxP; p++) {
+      if (!inScale(p) || covered.has(p)) continue;
+      let best: { s: number; f: number; d: number } | null = null;
+      for (let s = 0; s <= low; s++) {
+        const f = p - openPitch[s];
+        if (f < 0 || f > 24) continue;
+        const d = f > hi ? f - hi : lo - f;
+        if (!best || d < best.d || (d === best.d && f > hi && best.f < lo)) best = { s, f, d };
+      }
+      if (best) cells.push({ s: best.s, f: best.f });
+    }
+
+    const frets = cells.map(c => c.f);
+    return {
+      start: Math.min(...frets),
+      end: Math.max(...frets),
+      cells: new Set(cells.map(c => `${c.s}:${c.f}`)),
+    };
+  });
+}
+
+// Each string's open pitch in semitones above the lowest string.
+function getOpenPitches(noteClasses: readonly number[]): number[] {
+  const low = noteClasses.length - 1;
+  const openPitch: number[] = [];
+  openPitch[low] = 0;
+  for (let s = low - 1; s >= 0; s--) {
+    openPitch[s] = openPitch[s + 1] + (((noteClasses[s] - noteClasses[s + 1]) % 12 + 12) % 12 || 12);
+  }
+  return openPitch;
 }
 
 // 'standard' = CAGED windows (pentatonic/blues: two-per-string boxes);
@@ -175,13 +272,8 @@ function walkScale(
   perString: number,
   noteClasses: readonly number[],
 ) {
-  // Each string's open pitch in semitones above the lowest string.
   const low = noteClasses.length - 1;
-  const openPitch: number[] = [];
-  openPitch[low] = 0;
-  for (let s = low - 1; s >= 0; s--) {
-    openPitch[s] = openPitch[s + 1] + (((noteClasses[s] - noteClasses[s + 1]) % 12 + 12) % 12 || 12);
-  }
+  const openPitch = getOpenPitches(noteClasses);
 
   const cells: { s: number; f: number }[] = [];
   let pitch = startFret;
