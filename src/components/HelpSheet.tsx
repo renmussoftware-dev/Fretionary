@@ -100,6 +100,13 @@ const CONTENT: Record<HelpTab, Content> = {
           'Tap any chord in the strip to skip to that beat.',
         ],
       },
+      {
+        title: 'Notes or intervals',
+        bullets: [
+          'Switch the neck and chord shapes between note names and intervals (R, ♭3, 5) with the toggle above the neck.',
+          'Intervals stay the same when a shape moves to another root, which makes shapes easier to learn.',
+        ],
+      },
     ],
   },
 

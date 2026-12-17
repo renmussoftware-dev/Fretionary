@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView, useWindowDimensions } from 'react-native';
 import Svg, { Circle, Line, Text as SvgText, G, Rect } from 'react-native-svg';
 import { COLORS, RADIUS, SPACE, makeStyles } from '../constants/theme';
-import { useStore } from '../store/useStore';
+import { useStore, type ChordLabelMode } from '../store/useStore';
 import { NOTES, CHORDS, OPEN_STRINGS, intervalColor, COLORS as MUSIC_COLORS } from '../constants/music';
 import {
   getChordVoicings, spellNoteAt, symbolToDegreeIdx, chordRootLetter,
@@ -20,6 +20,9 @@ interface Props {
   // the C shape looks like" without letting the user accidentally swipe to
   // a different voicing.
   lockToLabel?: string;
+  // 'interval' prints each note's role (R, ♭3, 5) instead of its name, and
+  // labels open strings too, since they are part of the shape.
+  labels?: ChordLabelMode;
 }
 
 // Compact dimensions (progressions mini boxes — always fixed)
@@ -31,7 +34,7 @@ const C_DOT_R = 6;
 const FRETS_SHOWN = 5;
 const STRINGS = 6;
 
-export default function ChordBox({ root, chordKey, compact = false, lockToLabel }: Props) {
+export default function ChordBox({ root, chordKey, compact = false, lockToLabel, labels = 'name' }: Props) {
   const styles = useStyles();
   const { width: screenW } = useWindowDimensions();
   const isTablet = screenW >= 768;
@@ -144,22 +147,6 @@ export default function ChordBox({ root, chordKey, compact = false, lockToLabel 
               </SvgText>
             );
           }
-          if (f === 0) {
-            return (
-              <Circle key={s}
-                cx={sx(s)} cy={fy(0) - (compact ? 6 : 8)}
-                r={compact ? 4 : 5}
-                fill="none"
-                stroke={COLORS.textMuted}
-                strokeWidth={1.5}
-              />
-            );
-          }
-
-          const fretRow = f - voicing.baseFret + 1;
-          if (fretRow < 1 || fretRow > FRETS_SHOWN) return null;
-
-          const cy = fy(fretRow) - fh / 2;
           const ni = (OPEN_STRINGS[5 - s] + f) % 12;
           const intv = (ni - root + 12) % 12;
           // Color by the note's INTERVAL ROLE in the chord, not by its index
@@ -175,6 +162,35 @@ export default function ChordBox({ root, chordKey, compact = false, lockToLabel 
             symbol ? intervalColor(symbol) :
             COLORS.tone;
 
+          if (f === 0) {
+            if (labels === 'interval' && symbol) {
+              const r = compact ? 6 : 8;
+              const oy = fy(0) - (compact ? 10 : 13);
+              return (
+                <G key={s}>
+                  <Circle cx={sx(s)} cy={oy} r={r} fill="none" stroke={palette.stroke} strokeWidth={1.5} />
+                  <SvgText x={sx(s)} y={oy + (compact ? 2 : 3)} textAnchor="middle"
+                    fontSize={compact ? 5.5 : 8} fontWeight="600" fill={COLORS.text}>
+                    {symbol}
+                  </SvgText>
+                </G>
+              );
+            }
+            return (
+              <Circle key={s}
+                cx={sx(s)} cy={fy(0) - (compact ? 6 : 8)}
+                r={compact ? 4 : 5}
+                fill="none"
+                stroke={COLORS.textMuted}
+                strokeWidth={1.5}
+              />
+            );
+          }
+
+          const fretRow = f - voicing.baseFret + 1;
+          if (fretRow < 1 || fretRow > FRETS_SHOWN) return null;
+
+          const cy = fy(fretRow) - fh / 2;
           const fill = palette.fill;
           const stroke = palette.stroke;
           const textColor = palette.text;
@@ -184,18 +200,19 @@ export default function ChordBox({ root, chordKey, compact = false, lockToLabel 
           const noteName = symbol
             ? spellNoteAt(root, symbolToDegreeIdx(symbol), ni, chordRootLetter(root, chordKey))
             : NOTES[ni];
+          const label = labels === 'interval' && symbol ? symbol : noteName;
 
           return (
             <G key={s}>
               <Circle cx={sx(s)} cy={cy} r={dr} fill={fill} stroke={stroke} strokeWidth={1.5} />
               {!compact && (
                 <SvgText x={sx(s)} y={cy + 4} textAnchor="middle" fontSize={8} fontWeight="600" fill={textColor}>
-                  {noteName}
+                  {label}
                 </SvgText>
               )}
               {compact && (
                 <SvgText x={sx(s)} y={cy + 2.5} textAnchor="middle" fontSize={5.5} fontWeight="600" fill={textColor}>
-                  {noteName}
+                  {label}
                 </SvgText>
               )}
             </G>

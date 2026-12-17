@@ -93,6 +93,8 @@ const ACTIVITY_LOG_MAX = 60;
 
 export type AppMode = 'scales' | 'chords' | 'caged' | 'custom';
 export type LabelMode = 'name' | 'degree' | 'interval' | 'none';
+// What the Progressions tab prints on its neck and chord shapes.
+export type ChordLabelMode = Extract<LabelMode, 'name' | 'interval'>;
 export type ScalePlaybackSpeed = 'slow' | 'normal' | 'fast';
 export interface TriadHighlight {
   notes: number[];                 // [root, third, fifth] pitch classes
@@ -226,6 +228,9 @@ interface AppState {
   chordKey: string;
   mode: AppMode;
   labelMode: LabelMode;
+  // Progressions tab labels. Separate from labelMode, whose 'degree' and
+  // 'none' options don't apply there. Persisted.
+  progLabelMode: ChordLabelMode;
   activePosition: number | null;
   // Scale positions as standard boxes or 3 notes per string. Persisted.
   positionSystem: PositionSystem;
@@ -361,6 +366,7 @@ interface AppState {
   setChordKey: (k: string) => void;
   setMode: (m: AppMode) => void;
   setLabelMode: (l: LabelMode) => void;
+  setProgLabelMode: (l: ChordLabelMode) => void;
   setActivePosition: (p: number | null) => void;
   setActiveCaged: (c: string | null) => void;
   setCagedTonality: (t: CagedTonality) => void;
@@ -396,6 +402,7 @@ export const useStore = create<AppState>()(
       chordKey: 'Major',
       mode: 'scales',
       labelMode: 'name',
+      progLabelMode: 'name',
       activePosition: null,
       positionSystem: 'standard',
       activeCaged: null,
@@ -587,6 +594,7 @@ export const useStore = create<AppState>()(
         set({ mode, activePosition: null, activeCaged: null });
       },
       setLabelMode: (labelMode) => set({ labelMode }),
+      setProgLabelMode: (progLabelMode) => set({ progLabelMode }),
       setActivePosition: (activePosition) => set({ activePosition }),
       // Position numbers mean different shapes in each system, so start over.
       setPositionSystem: (positionSystem) => set({ positionSystem, activePosition: null }),
@@ -698,6 +706,7 @@ export const useStore = create<AppState>()(
       name: 'fretionary-store',
       storage: createJSONStorage(() => AsyncStorage),
       partialize: (s) => ({
+        progLabelMode: s.progLabelMode,
         tuningId: s.tuningId,
         favorites: s.favorites,
         recents: s.recents,

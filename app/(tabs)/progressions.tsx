@@ -13,7 +13,7 @@ import {
   type Progression, type ExampleProgression,
 } from '../../src/constants/progressions';
 import ChordBox from '../../src/components/ChordBox';
-import { useStore, type CustomChord, type SavedItem } from '../../src/store/useStore';
+import { useStore, type ChordLabelMode, type CustomChord, type SavedItem } from '../../src/store/useStore';
 
 type SavedCustom = Extract<SavedItem, { kind: 'custom' }>;
 import { useAudioEngine } from '../../src/hooks/useAudioEngine';
@@ -45,8 +45,9 @@ const DIATONIC_MAJOR = [
 // Fretboard constants (base — overridden inside component for tablet)
 const INLAYS = [3, 5, 7, 9, 12];
 
-function ProgFretboard({ chordRoot, chordKey, rootLetter, animVal }: {
+function ProgFretboard({ chordRoot, chordKey, rootLetter, animVal, labels }: {
   chordRoot: number; chordKey: string; rootLetter?: string; animVal: Animated.Value;
+  labels: ChordLabelMode;
 }) {
   const { width: screenW, height: screenH } = useWindowDimensions();
   const isTablet = screenW >= 768;
@@ -124,11 +125,12 @@ function ProgFretboard({ chordRoot, chordKey, rootLetter, animVal }: {
               const noteName = symbol
                 ? spellNoteAt(chordRoot, symbolToDegreeIdx(symbol), ni, rootLetter ?? chordRootLetter(chordRoot, chordKey))
                 : NOTES[ni];
+              const label = labels === 'interval' && symbol ? symbol : noteName;
               return (
                 <G key={`${s}-${f}`}>
                   <Circle cx={x} cy={y} r={FBDR} fill={fill} stroke={stroke} strokeWidth={1.5} />
                   <SvgText x={x} y={y + 4} textAnchor="middle" fontSize={8} fontWeight="600" fill={tc}>
-                    {noteName}
+                    {label}
                   </SvgText>
                 </G>
               );
@@ -140,15 +142,16 @@ function ProgFretboard({ chordRoot, chordKey, rootLetter, animVal }: {
   );
 }
 
-function MiniBox({ root, chordKey, numeral, active, onPress }: {
-  root: number; chordKey: string; numeral: string; active: boolean; onPress: () => void;
+function MiniBox({ root, chordKey, numeral, active, labels, onPress }: {
+  root: number; chordKey: string; numeral: string; active: boolean;
+  labels: ChordLabelMode; onPress: () => void;
 }) {
   const styles = useStyles();
   return (
     <TouchableOpacity onPress={onPress} activeOpacity={0.8}
       style={[styles.miniBox, active && styles.miniBoxActive]}>
       <Text style={[styles.miniNum, active && styles.miniNumActive]}>{numeral}</Text>
-      <ChordBox root={root} chordKey={chordKey} compact />
+      <ChordBox root={root} chordKey={chordKey} compact labels={labels} />
     </TouchableOpacity>
   );
 }
@@ -162,6 +165,8 @@ export default function ProgressionsScreen() {
   const pendingNav = useStore(s => s.pendingNav);
   const setPendingNav = useStore(s => s.setPendingNav);
   const addRecent = useStore(s => s.addRecent);
+  const progLabelMode = useStore(s => s.progLabelMode);
+  const setProgLabelMode = useStore(s => s.setProgLabelMode);
   const recordProgressionPlayed = useStore(s => s.recordProgressionPlayed);
   const { isPro, requirePro } = useProGate();
   const [subMode, setSubMode] = useState<SubMode>('common');
@@ -580,9 +585,21 @@ export default function ProgressionsScreen() {
                   <Text style={styles.activeIntervals}>{CHORDS[currentType]?.intervalNames.join('  ·  ')}</Text>
                 </View>
 
+                {/* Labels for the neck and the chord shapes below */}
+                <View style={styles.labelToggle}>
+                  {([['name', 'Notes'], ['interval', 'Intervals']] as [ChordLabelMode, string][]).map(([m, text]) => (
+                    <TouchableOpacity key={m} onPress={() => setProgLabelMode(m)} activeOpacity={0.7}
+                      accessibilityRole="button" accessibilityState={{ selected: progLabelMode === m }}
+                      accessibilityLabel={`Show ${text.toLowerCase()}`}
+                      style={[styles.labelToggleBtn, progLabelMode === m && styles.subTabActive]}>
+                      <Text style={[styles.subTabTxt, progLabelMode === m && styles.subTabTxtActive]}>{text}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+
                 <View style={styles.fbWrap}>
                   <ProgFretboard chordRoot={currentRoot} chordKey={currentType}
-                    rootLetter={currentRootName[0]} animVal={fadeAnim} />
+                    rootLetter={currentRootName[0]} animVal={fadeAnim} labels={progLabelMode} />
                 </View>
 
                 <View style={styles.ctrlRow}>
@@ -615,7 +632,8 @@ export default function ProgressionsScreen() {
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.boxRow}>
                   {progRoots.map((rootI, i) => (
                     <MiniBox key={i} root={rootI} chordKey={activeProg.chordTypes[i]}
-                      numeral={activeProg.numerals[i]} active={i === activeIdx} onPress={() => goTo(i)} />
+                      numeral={activeProg.numerals[i]} active={i === activeIdx}
+                      labels={progLabelMode} onPress={() => goTo(i)} />
                   ))}
                 </ScrollView>
 
@@ -1126,6 +1144,14 @@ const useStyles = makeStyles(COLORS => ({
                     marginRight: 6,
                   },
   helpBtnText:    { fontSize: 15, fontWeight: '700', color: COLORS.textMuted, lineHeight: 16 },
+  labelToggle:    {
+                    flexDirection: 'row', alignSelf: 'center', gap: 4,
+                    backgroundColor: COLORS.surface,
+                    borderRadius: RADIUS.md, padding: 3,
+                    borderWidth: 1, borderColor: COLORS.border,
+                    marginBottom: SPACE.sm,
+                  },
+  labelToggleBtn: { paddingVertical: 7, paddingHorizontal: SPACE.lg, alignItems: 'center', borderRadius: 7 },
   fbWrap:         {
                     backgroundColor: COLORS.surface,
                     borderTopWidth: 1, borderBottomWidth: 1, borderColor: COLORS.border,
